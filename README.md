@@ -71,6 +71,12 @@ flowchart LR
 - 长讲座 / 大会 / 圆桌 / 本地音视频 → 用 `lecture-notes`（模型本地/在线可选）
 - 已有语料，只缺一本电子书 → 用 `tome-book`
 
+## 成书和单篇剪藏
+
+- 从已有笔记生成 EPUB 时可选经典版或保留原文版。参数和配置见 [构建指南](tome-book/references/build-details.md)。
+- 交付前使用 `epub_reader_check.py` 核对结构和图片。请准备 Java 与 EPUBCheck 完整发行包，用 `EPUBCHECK` 指定其中的 jar。缺少工具时报告待验，不自动下载。
+- 单篇剪藏先按 [来源](tome-clip/references/sources.md) 分流，再按 [图文组装指南](tome-clip/references/assembly.md) 整理。路由日志会隐藏临时链接和代理参数。
+
 ## 快速开始
 
 **1. 安装**
@@ -85,6 +91,17 @@ cd ~/tome && ./install.sh
 
 > 技能在会话启动时发现，安装完记得开一个新会话。
 
+### 运行前检查
+
+Tome 中枢和 6 个子技能共用随仓库安装的检查器。它会列出每项任务的可用步骤、缺项和需要另验的条件，不启动服务、不上传文件、不安装工具。长讲座技能 `lecture-notes` 保留独立流程。
+
+```bash
+python3 -B ~/.claude/skills/tome/scripts/skill_check.py --all
+python3 -B ~/.claude/skills/tome/scripts/skill_check.py tome-book --json
+```
+
+安装在其他目录时，请把 `~/.claude/skills/` 替换为实际技能父目录。网络、登录状态及服务是否响应仍要另验。缺少可选组件时仅暂停对应步骤。
+
 **2. 配置**
 
 ```bash
@@ -93,7 +110,7 @@ python3 ~/.claude/skills/tome/scripts/setup.py
 
 只问三个问题：项目放哪、用不用 Obsidian、用哪个模型。全部有默认值，一路回车也能跑。
 
-**3. 预检**
+**3. 配置后诊断（可能联网，按需运行）**
 
 ```bash
 python3 ~/.claude/skills/tome/scripts/doctor.py

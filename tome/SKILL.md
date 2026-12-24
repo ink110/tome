@@ -5,6 +5,13 @@ description: 公开资料整理成书的中枢技能（CORE）。当用户说「
 
 # tome · 公开资料成书中枢
 
+## 运行前自动检查
+
+默认安装目录为 `~/.claude/skills/`。若不同，把下方路径替换为本套技能的实际父目录。
+调用工具前先执行 `python3 -B ~/.claude/skills/tome/scripts/skill_check.py tome`。
+只看本次需要的分支。缺必需项就说明缺什么、还能做什么，暂停受影响的步骤。登录、联网和权限另验。
+若无法运行命令或找不到检查器，标明环境未验证，只做可核实的文字工作。不要自动安装、上传或切换外部服务。
+
 **CORE / 中枢**：tome 是入口和调度器，不直接采集、不直接画像、不直接排版。先判断用户在哪一步，再只加载一个子技能。
 
 ## 链路
@@ -24,7 +31,7 @@ description: 公开资料整理成书的中枢技能（CORE）。当用户说「
 
 ## 首次使用
 
-先配置，再干活。没配置过就先跑这两条，不要直接开始采集：
+先分派，再对选中的子技能执行它的环境检查。缺配置时先说明输出目录和初始化影响。下方配置与诊断命令可能建目录、联网，需要明确授权后再运行。
 
 ```bash
 python3 ~/.claude/skills/tome/scripts/setup.py    # 问 3 个问题：项目放哪、用不用 Obsidian、用哪个模型
@@ -48,6 +55,12 @@ python3 ~/.claude/skills/tome/scripts/doctor.py   # 检查 pandoc / Chrome / coo
 | 要传播复盘 / 找选题 / 拆爆款 | `tome-spread` | 采集类 |
 | 已有 md，要合并成书 / 出 epub | `tome-book` | 采集、画像 |
 | 从零做一本人物书 | `tome-portrait`（它会按步骤调用其他环） | 一次加载全部 |
+
+**出书硬标准**：交给用户的 epub 必须能被微信读书和 Apple 图书同时正常显示图片。
+两个构建器已内置修复，但**每次交付前仍要跑**
+`python3 ~/.claude/skills/tome-book/scripts/epub_reader_check.py 书.epub`，
+要求 epubcheck 0 error / 0 warning 才算完成。踩坑记录见
+`tome-book/references/epub-reader-compat.md`。
 
 完整人物书顺序：`tome-bili` / `tome-clip` / `tome-wechat` → `tome-portrait` → `tome-spread` → `tome-book`。G1/G2/G3 三个人工闸门在 `tome-portrait` 里，中枢不重复问。
 

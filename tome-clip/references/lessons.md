@@ -15,7 +15,7 @@ SKILL.md 只保留规则，具体原因和排查过程放这里。
 
 长期引用不要只存带 token 的分享链接：token 会过期。`note.json` / `work.json` 同时给
 `source_url`（带 token，短期可匿名打开）和 `canonical_url`（`/explore/<note_id>`，长期可溯源）。
-笔记 frontmatter 用 `source` 存 canonical，`share_url` 存分享链接。
+笔记 frontmatter 用 `source` 存 canonical，临时分享链接仅作输入。
 
 ### 小红书图文 vs 视频
 
@@ -123,7 +123,7 @@ dHash 只能保证「画面稳定」，不能保证「有信息」。稳定帧�
 反例：图是「第6种 实体法 适合谁」的适合人群页，图注却写实体法的定义和属性字段——这就是不合格。
 应该换成「实体法 人脉卡片」帧，或者把图注改成「这张图列出的适合人群是产品经理、创业团队负责人、猎头…」。
 
-## 5. 口播排版
+## 5. 核对口播底稿（只在工作区使用）
 
 一篇 19 分钟视频的口播约 5,500 字。整段粘贴阅读体验极差。规则：
 
@@ -131,25 +131,27 @@ dHash 只能保证「画面稳定」，不能保证「有信息」。稳定帧�
 - 长段再按「但是 / 所以 / 而且 / 因为 / 如果 / 当 / 那么」切，目标每段 <260 字；
 - 每段一个子主题，约 100–240 字；
 - 在每種方法前加 `**PARA**`、`**十进制编号法**` 等小标题；
-- 原始 ASR 放在 `<details>` 折叠区，正文只放分段版；
+- 把要点融入正文，不附全文或折叠稿。
 - 不要为了排版改词。
 
 ## 6. 落盘与溯源
+
+下列为通用路径示例。先读库内规则和技能入口，素材沿用配置指定的媒体根目录，不新增平行缓存。
 
 - 所有爬取内容（视频 / 图文 / 文章）的笔记统一 → `topics/<topic>/00-收集/<标题>.md`
 - 视频帧 → `eagle-cache/videos/<slug>/fNNNN.jpg`
 - 图文原图 → `eagle-cache/articles/<slug>/00X.jpg`
 - 不要新建 `30-视频` / `30-图文` 目录；`00-收集` 里按添加顺序编号。
 - 索引更新 `topics/<topic>/index.md` 的 `<!-- tome-clip:start/end -->` 区块
-- frontmatter：`title / source(canonical) / share_url / author / published / platform / stats / tags`
+- frontmatter：`title / source(canonical) / author / published / platform / stats / tags`
 - `stats` 是发布时的快照，会变；保留抓取时的值即可，不要假装实时
-- 旧附件目录不要自动删；换图时新建 `-v2` 目录，确认后再清理旧目录
+- 旧附件目录不要自动删；移动、新建目录或删除前按库内规则二次确认
 
 ## 7. 架构决策：单篇采集只留一个入口
 
 **已执行（2026-11）**：`tome-video` 重命名为 `tome-clip`，做单篇采集的薄路由；
 `tome-wechat` 保留批量 / 专辑 / 账号列表 / AI 阅读卡片 / 去重；
-`lecture-notes` 保留长讲座 / 圆桌；`tome-portrait/spread/book` 保留成书链路。
+`lecture-notes` 负责长讲座与圆桌；`tome-portrait/spread/book` 保留成书链路。
 
 理由：
 

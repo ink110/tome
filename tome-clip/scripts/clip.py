@@ -98,7 +98,10 @@ def main():
             )
 
     print(f"[tome-clip] 路由: {kind}")
-    print("[tome-clip] 执行:", " ".join(cmd), flush=True)
+    # Keep temporary sharing tokens and proxy credentials out of the routing log.
+    display = ["<redacted>" if i and cmd[i-1] in {"--url","--source-url","--youtube-url","--proxy"}
+               else item for i,item in enumerate(cmd)]
+    print("[tome-clip] 执行:", " ".join(display), flush=True)
     if args.dry_run:
         return
 

@@ -5,6 +5,13 @@ description: tome 成书环。把一个 Obsidian 项目合并成一本可进微�
 
 # tome-book · 成书
 
+## 运行前自动检查
+
+默认安装目录为 `~/.claude/skills/`。若不同，把下方路径替换为本套技能的实际父目录。
+调用工具前先执行 `python3 -B ~/.claude/skills/tome/scripts/skill_check.py tome-book`。
+只看本次需要的分支。缺必需项就说明缺什么、还能做什么，暂停受影响的步骤。登录、联网和权限另验。
+若无法运行命令或找不到检查器，标明环境未验证，只做可核实的文字工作。不要自动安装、上传或切换外部服务。
+
 一个内容源，两种格式：
 
 - **Obsidian md**：全文合并，给检索、摘录、写作用。
@@ -12,7 +19,40 @@ description: tome 成书环。把一个 Obsidian 项目合并成一本可进微�
 
 两边内容一致，只是排版和口播稿处理不同：md 默认保留完整时间戳（检索原话），epub 默认分段降噪（通读）。正文、案例、结论、金句完全相同。
 
-## 最快的一条命令
+## 两种构建模式
+
+tome-book 提供两种构建模式：
+
+| 模式 | 脚本 | 适用场景 |
+|---|---|---|
+| **经典版** (v1.x) | `build_book.py` | 人物画像项目：口播稿分段、时间戳清洗、总纲+逐集+外部素材 |
+| **保留版** (v2.0, preserve) | `build_preserve.py` | 大会笔记 / 资料汇编：**保留原始 Obsidian 结构与图片排版**，仅做格式封装 |
+
+保留版 v2.0 的核心理念：
+- 不修改 H1、不合并/normalize 文章标题
+- 不删 frontmatter
+- `![[05-assets/...]]` 图片自动拷贝进 epub 并转换为相对路径
+- 按 `book.json` 声明的目录结构编排 `parts`
+- 适用：大会笔记、学习资料合集、课件合集
+
+## 构建前核对
+
+- 明确要编入的章节、顺序、封面、书名和目的地。不要覆盖源笔记。
+- 先查图片路径是否可读。缺图时列出原文位置，不能宣称完整。
+- 设置 `VAULT_ROOT` 指向实际知识库。仅需一种构建模式，按上表选择。
+- `book.json` 示例、旧书修复、封面选项和底层命令见 `references/build-details.md`。
+
+## 保留版 · 一条命令
+
+```bash
+python3 ~/.claude/skills/tome-book/scripts/build_preserve.py \
+  --config book.json \
+  --out "书.epub" \
+  --md-out "书（全书）.md" \
+  --vault "${VAULT_ROOT}"
+```
+
+## 经典版 · 一条命令
 
 人物画像项目已经有固定目录，直接用包装脚本：
 
@@ -30,90 +70,20 @@ python3 ~/.claude/skills/tome-portrait/scripts/make_book.py \
 
 不给 `--cover` 时，先找 `<项目>/assets/cover.png`；再没有就自动生成一张 1200×1800 封面并保存到那里，下次直接复用。完全不要封面加 `--no-cover`。
 
-### 想单独生成/换风格
+## 验收
+
+- 自动运行的 `validate.py` 仅做初筛，可能漏掉缺图或 Apple 图书空白。
+- 预检提供本地 `EPUBCHECK` 路径时先将其设为环境变量，避免重复下载。
+- 缺 Java 或本地校验包时停在待验，未经许可不下载。逐卷执行下面的检查。
 
 ```bash
-python3 ~/.claude/skills/tome-book/scripts/make_cover.py \
-  --title "<人物>·思维操作系统 2.0" \
-  --subtitle "<一句话副标题>" \
-  --author "<人物> 口述" \
-  --out "<项目>/assets/cover.png"
+python3 ~/.claude/skills/tome-book/scripts/epub_reader_check.py 书.epub
+# 结构（OEBPS/块级出图/manifest/锚点）+ epubcheck（要求 0 error / 0 warning）
 ```
 
-1200×1800，米色底、宋体大标题、红色短线。要换风格就改 `assets/cover.html`，不要改生成器。
-
-## 直接调用构建器
-
-非人物画像项目，或要精细控制：
-
-```bash
-python3 ~/.claude/skills/tome-book/scripts/build_book.py \
-  --project "<项目根>" \
-  --title "<书名>" \
-  --subtitle "<一句话副标题>" \
-  --author "<人物>" --editor "<整理者>" \
-  --cover "<封面路径>" \
-  --out "<输出目录>/书.epub" \
-  --md-out "<项目>/20-输出/书（全书）.md"
-```
-
-| 参数 | 说明 |
-| --- | --- |
-| `--mode reading` | epub 默认。口播稿分段、弱化时间戳 |
-| `--mode archive` | epub 归档。保留完整时间戳 |
-| `--md-mode archive` | md 默认。保留完整时间戳，方便检索原话 |
-| `--md-mode reading` | md 也用分段后的口播稿 |
-| `--config book.json` | 手动指定篇章结构，不走自动识别 |
-| `--no-cover` | 不生成封面（校验会报缺封面，除非你就不要） |
-| `--work` / `--keep-work` | 指定/保留中间目录，排查问题时用 |
-| `--no-md` | 只出 epub |
-| `--no-validate` | 跳过自动校验 |
-
-## 自动识别的目录
-
-```
-<项目>/
-├── 10-画像/<人物>·思维操作系统*.md   → 000 · 总纲
-├── 00-收集/*NNN：*.md                → 第一篇 · 逐集案例
-├── 00-收集-外部/*外部NNN：*.md       → 第二篇 · 外部素材
-├── 20-输出/*传播案例库*.md           → 第三篇 · 传播案例（可选）
-├── 20-输出/*选题清单*.md             → 附录 F · 选题清单（可选）
-└── 20-输出/*内容结构模板*.md         → 附录 G · 内容结构模板（可选）
-```
-
-集号、外部编号用 `re.search`，文件名前面可以有任意前缀。缺哪一部分就跳过哪一部分，不会硬凑。所有以「附录」开头的章节都会提升为顶层目录项，按原顺序排列。
-
-**微信文章不是这套命名**：文件名是文章标题，正文含 Eagle 图片和裸 `<`。直接 `--project` 会漏掉全部文章；先按 `references/wechat-book.md` staging 成编号稿，再用 `--config` 构建。
-
-阅读版做了哪些排版处理、常见报错怎么排查，见 [references/reading-rules.md](references/reading-rules.md)。
-
-## 校验
-
-构建完会自动跑：
-
-```bash
-python3 ~/.claude/skills/tome-book/scripts/validate.py "/path/book.epub"
-```
-
-检查：mimetype、container、OPF、manifest 文件齐全、spine、XML 可解析、nav/NCX 链接、书内锚点、每章 title、残留表格、封面/扉页/篇章页。
-
-看到「全部通过」再交付。想单独复查也可以直接跑这条。
-
-## 依赖
-
-- pandoc 3.x：自动探测（配置 `tools.pandoc` → `~/tools/obsidian-epub/pandoc` → Homebrew → PATH），也可以用 `--pandoc` 指定
-- `zip`（macOS 自带）
-- Python 3.9+
-- Google Chrome：只在自动生成封面时需要，也可以用 `--cover` 指定现成图片
-
-跑 `python3 ~/.claude/skills/tome/scripts/doctor.py` 会逐项检查。
-
-## Where to go next
-
-| 场景 | 读 |
-| --- | --- |
-| 调整排版、表格、口播稿规则 | `references/reading-rules.md` |
-| 微信文章批量成书（staging、转义、config） | `references/wechat-book.md` |
-| 只想快速把一篇 md 转 epub | `build_epub.py`（旧版单文件构建器） |
-| 人物画像全流程 | `tome-portrait` skill |
-| 传播案例/选题怎么写 | `tome-spread` skill |
+- 核实官方校验确实执行且零错误、零警告。脚本跳过或只有退出码 0 均不算通过。
+- 抽看封面、目录跳转、首中尾内页和图片。未实机打开时写明未验证的阅读器。
+- MD 和 EPUB 核对章节数与顺序、案例和关键结论，说明两者路径与待处理项。
+- 大于 100 MB 或图片上千张，按每卷约 12 章切卷并逐卷核验。
+- 图片不显示或整本空白先读 `references/epub-reader-compat.md`。
+- 调整表格或口播读 `references/reading-rules.md`。公众号汇编读 `references/wechat-book.md`。

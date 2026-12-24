@@ -132,6 +132,17 @@ def main():
     print("运行：", " ".join(cmd))
     subprocess.run(cmd, check=True)
 
+    # 交付前验收：图能不能在微信读书 / Apple 图书里显示，只看 epubcheck + 结构自检
+    # （build_book.py 已内置 OEBPS 重排与块级出图，这一步是确认它真的生效）
+    checker = find_skill_script("tome-book/scripts/epub_reader_check.py")
+    if checker.is_file():
+        print("\n验收：", checker)
+        r = subprocess.run([sys.executable, str(checker), str(out)])
+        if r.returncode != 0:
+            raise SystemExit("验收未通过，检查上面的结构和 EPUBCheck 报告。")
+    else:
+        print("⚠️ 没找到 epub_reader_check.py，跳过验收（请升级 tome-book）")
+
 
 if __name__ == "__main__":
     main()

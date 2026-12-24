@@ -28,6 +28,13 @@ import zipfile
 from datetime import date
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    from epub_compat import wx_normalize_dir, repack_oebps, IMG_RE
+except ImportError:                     # 老安装缺文件时不让构建直接挂掉，但会明确警告
+    wx_normalize_dir = repack_oebps = None
+    IMG_RE = None
+
 _HERE = Path(__file__).resolve()
 for _parent in _HERE.parents:
     if (_parent / "tome" / "lib" / "tome_common.py").is_file():
@@ -219,8 +226,48 @@ def add_source_link(md, source, label="原视频"):
     return "\n".join(lines)
 
 
-def prep(text, title, mode="reading", source=None, label="原视频"):
+EMBED_RE = re.compile(r'!\[\[([^\]]+)\]\]')
+MDIMG_RE = re.compile(r'!\[[^\]]*\]\(([^)\s]+)[^)]*\)')
+
+
+def obsidian_to_md_images(body, md_path, roots=()):
+    """pandoc 不认 ![[图.png]]，会原样输出成文字；这里改写成 markdown 图片。
+
+    查找顺序：md 所在目录 → 项目根（roots）→ 项目里同名文件。
+    """
+    base = os.path.dirname(os.path.abspath(md_path))
+    search_roots = [base] + [os.path.abspath(r) for r in roots if r]
+
+    def find(ref):
+        if os.path.isabs(ref):
+            return ref if os.path.exists(ref) else None
+        rel = ref.replace("\\", "/")
+        for r in search_roots:
+            p = os.path.normpath(os.path.join(r, rel))
+            if os.path.exists(p):
+                return p
+        name = os.path.basename(rel)
+        for r in search_roots:
+            hit = glob.glob(os.path.join(r, "**", name), recursive=True)
+            if hit:
+                return hit[0]
+        return None
+
+    def repl(m):
+        ref = m.group(1).split("|", 1)[0].strip()
+        abs_p = find(ref)
+        if not abs_p:
+            print(f"   ⚠️ 找不到图片，跳过：{ref}")
+            return ""
+        return f"![{os.path.basename(ref)}]({os.path.abspath(abs_p).replace(os.sep, '/')})"
+
+    return EMBED_RE.sub(repl, body)
+
+
+def prep(text, title, mode="reading", source=None, label="原视频", md_path=None, roots=()):
     fm, body = split_frontmatter(text)
+    if md_path:
+        body = obsidian_to_md_images(body, md_path, roots)
     source = source or fm.get("source")
     body = normalize_h1(body, title)
     body = re.sub(r"^---\s*$", "***", body, flags=re.M)
@@ -375,7 +422,7 @@ def compose_byline(author, editor):
     return " · ".join(parts)
 
 
-def build_markdown(parts, title, subtitle, author, editor, mode, md_mode, md_date):
+def build_markdown(parts, title, subtitle, author, editor, mode, md_mode, md_date, roots=()):
     pandoc_chunks = []
     reader_chunks = []
     for part in parts:
@@ -387,8 +434,8 @@ def build_markdown(parts, title, subtitle, author, editor, mode, md_mode, md_dat
         for item in part["items"]:
             text = read(item["path"])
             if kind == "main":
-                epub_body = prep(text, part["chapter_title"], mode)
-                md_body = prep(text, part["chapter_title"], md_mode)
+                epub_body = prep(text, part["chapter_title"], mode, md_path=item["path"], roots=roots)
+                md_body = prep(text, part["chapter_title"], md_mode, md_path=item["path"], roots=roots)
             elif kind == "spread":
                 _, body = split_frontmatter(text)
                 body = strip_first_h1_if(body, ["传播案例库", title])
@@ -400,8 +447,8 @@ def build_markdown(parts, title, subtitle, author, editor, mode, md_mode, md_dat
                 body = demote_h1(body)
                 epub_body = md_body = f"# {part['title']}\n\n{body}"
             else:
-                epub_body = prep(text, item["title"], mode)
-                md_body = prep(text, item["title"], md_mode)
+                epub_body = prep(text, item["title"], mode, md_path=item["path"], roots=roots)
+                md_body = prep(text, item["title"], md_mode, md_path=item["path"], roots=roots)
             pandoc_chunks.append(epub_body.strip() + "\n")
             reader_chunks.append(md_body.strip() + "\n")
 
@@ -786,10 +833,14 @@ def nav_ol(nodes, indent=1):
     pad = "  " * indent
     out = [f'{pad}<ol class="toc">']
     for n in nodes:
-        out.append(f'{pad}  <li><a href="{esc(n["href"])}">{esc(n["label"])}</a>')
+        label = f'<a href="{esc(n["href"])}">{esc(n["label"])}</a>'
         if n.get("children"):
+            # 有子项的 li 只能装 ol，文字必须在 <a>/<span> 里，否则 epubcheck RSC-005
+            out.append(f'{pad}  <li>{label}')
             out.append(nav_ol(n["children"], indent + 2))
-        out.append(f'{pad}  </li>')
+            out.append(f'{pad}  </li>')
+        else:
+            out.append(f'{pad}  <li>{label}</li>')
     out.append(f'{pad}</ol>')
     return "\n".join(out)
 
@@ -1034,10 +1085,13 @@ def main():
     if not parts:
         raise SystemExit("没有可构建的章节")
 
-    work = os.path.expanduser(args.work or "/tmp/epub-book-build")
-    if os.path.exists(work):
-        shutil.rmtree(work)
-    os.makedirs(work)
+    import tempfile
+    parent = os.path.expanduser(args.work) if args.work else None
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    work = tempfile.mkdtemp(prefix="epub-book-build-", dir=parent)
+    if args.keep_work:
+        print("工作目录", work)
 
     if not cover and not args.no_cover:
         cover = os.path.join(work, "auto-cover.png")
@@ -1052,7 +1106,8 @@ def main():
             cover = None
 
     pandoc_md, reader_md = build_markdown(parts, title, subtitle, author, editor,
-                                          args.mode, args.md_mode, args.date)
+                                          args.mode, args.md_mode, args.date,
+                                          roots=(project, os.getcwd()))
     merged_path = os.path.join(work, "merged.md")
     write(merged_path, pandoc_md)
     if md_out and not args.no_md:
@@ -1081,7 +1136,23 @@ def main():
 
     cover_img_href = find_cover_href(work)
     postprocess(work, parts, chapters, title, subtitle, author, editor, edition, cover_img_href)
+
+    # —— 微信读书 + Apple 图书兼容（2026-11-27 起必须）——
+    # 见 epub_compat.py：figure/行内图 → 块级 div.callout，figcaption/aria/中文锚点清理
+    if wx_normalize_dir:
+        # 目录页是 postprocess 里生成的，规范化必须排在它之后
+        wx_normalize_dir(epubdir)
+
+        print("   已做微信读书/Apple 图书兼容处理（div.callout 出图 + 锚点 ASCII 化）")
+
+    else:
+        print("⚠️ 缺少 epub_compat.py，图片可能在新版微信读书/Apple 图书里不显示")
+
     pack(work, out)
+
+    # Apple 图书只认 OEBPS/ 布局：根目录放内容会整本空白
+    if repack_oebps:
+        repack_oebps(out, out)
     size = os.path.getsize(out) / 1024 / 1024
     print(f"完成：{out}（{size:.1f} MB，{len(chapters)} 章）")
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """tome-clip: 视频 → 结构化素材包（口播转写 + 关键帧 + 视觉描述 + 时间对齐）。
 
-只做机器活，不写笔记。产物 work.json 交给 Claude 组装 Obsidian 图文笔记。
+只做机器活，不写笔记。产物 work.json 交给当前 AI 组装 Obsidian 图文笔记。
 
 用法:
   python3 video_note.py --url <小红书/视频号链接> [--topic 自媒体收集]
@@ -10,17 +10,26 @@
 
 阶段（可单独重跑）: download → transcribe → frames → vision → align
 """
-import argparse, json, os, re, subprocess, sys, time, hashlib
+import argparse, json, os, re, subprocess, sys, time, hashlib, shutil
 from pathlib import Path
 from urllib import request as urlreq
 
 WHISPER_PY = os.path.expanduser("~/.whisper-venv/bin/python3")
-MLX_WHISPER = os.path.expanduser("~/.local/bin/mlx_whisper")
+
+
+def local_tool(name):
+    local = Path.home()/".local/bin"/name
+    if local.is_file() and os.access(local, os.X_OK):
+        return str(local)
+    return shutil.which(name) or name
+
+
+MLX_WHISPER = local_tool("mlx_whisper")
 WHISPER_MODEL = os.path.expanduser("~/.models/whisper-large-v3-turbo")
 if not Path(WHISPER_MODEL).exists():
     WHISPER_MODEL = os.path.expanduser("~/models/whisper-large-v3-turbo")
-FFMPEG = os.path.expanduser("~/.local/bin/ffmpeg")
-FFPROBE = FFMPEG.replace("ffmpeg", "ffprobe")
+FFMPEG = local_tool("ffmpeg")
+FFPROBE = local_tool("ffprobe")
 OLLAMA = "http://localhost:11434"
 VL_MODEL = "qwen3-vl:32b-instruct"
 

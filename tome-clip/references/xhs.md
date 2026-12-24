@@ -73,8 +73,7 @@ python3 xhs_note.py --url '<带 xsec_token 的链接>'
    不概括、看不清用 `[?]`。结果存 `ocr/001.txt…`，同时写回 `note.json.ocr`。
 4. 产物：`~/.cache/tome-clip/<slug>-<hash>/note.json`。
 
-组装笔记时：frontmatter 的 `source` 用 `canonical_url`，`share_url` 存
-`source_url`（带 token，短期可匿名打开）。这样 token 过期后笔记仍能定位到原帖。
+笔记的 `source` 使用 `canonical_url`。请勿把带令牌的临时链接写入笔记。
 
 `--no-ocr` 只取图；`--meta-only` 只解析元数据；`--max-images N` 限制下载张数。
 
