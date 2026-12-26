@@ -75,7 +75,7 @@ def main():
                  re.finditer(r'<item\b[^>]*\bid="([^"]+)"[^>]*\bhref="([^"]+)"', opf)}
         items2 = {m.group(2): m.group(1) for m in
                   re.finditer(r'<item\b[^>]*\bhref="([^"]+)"[^>]*\bid="([^"]+)"', opf)}
-        items.update({v: k for k, v in items2.items()})
+        items.update(items2)
         opf_dir = os.path.dirname(opf_path)
         missing = []
         for iid, href in items.items():
@@ -94,21 +94,19 @@ def main():
         else:
             ok(f"spine 引用有效（{len(spine)} 项）")
 
-        if "cover_xhtml" in items:
-            if spine and spine[0] != "cover_xhtml":
-                fail(errors, "spine 第一项不是封面")
-            else:
-                ok("封面在 spine 第一位")
+        by_path = {os.path.normpath(href): key for key, href in items.items()}
+        front = by_path.get("text/cover.xhtml")
+        title = by_path.get("text/title_page.xhtml")
+        if not front:
+            fail(errors, "manifest 里缺少封面页")
+        elif not spine or spine[0] != front:
+            fail(errors, "spine 第一项不是封面")
         else:
-            fail(errors, "manifest 里没有 cover_xhtml")
-
-        if "title_page_xhtml" in items:
-            if "title_page_xhtml" not in spine:
-                fail(errors, "扉页不在 spine 里")
-            else:
-                ok("扉页在 spine 里")
+            ok("封面在 spine 第一位")
+        if not title or title not in spine:
+            fail(errors, "扉页未声明或不在 spine 里")
         else:
-            fail(errors, "manifest 里没有 title_page_xhtml")
+            ok("扉页在 spine 里")
 
         # cover image
         m = re.search(r'<item\b[^>]*properties="cover-image"[^>]*href="([^"]+)"', opf)
@@ -196,7 +194,9 @@ def main():
             ok("书内锚点全部有效")
 
         # chapters
-        chapters = sorted(n for n in names if re.match(r"^EPUB/text/ch\d+\.xhtml$", n))
+        text_dir = opf_dir + "/text/"
+        chapters = sorted(n for n in names if n.startswith(text_dir) and
+                          re.fullmatch(r"ch\d+\.xhtml", n[len(text_dir):]))
         no_title = []
         tables = []
         part_pages = 0
@@ -223,17 +223,17 @@ def main():
             print("⚠️ 没有篇章页（如果这本书不需要分篇，可忽略）")
 
         # title page / cover content
-        for n in ("EPUB/text/title_page.xhtml", "EPUB/text/cover.xhtml"):
+        for n in (text_dir + "title_page.xhtml", text_dir + "cover.xhtml"):
             if n not in names:
                 fail(errors, f"缺少 {n}")
-        if "EPUB/text/cover.xhtml" in names:
-            s = z.read("EPUB/text/cover.xhtml").decode("utf-8", "replace")
+        if text_dir + "cover.xhtml" in names:
+            s = z.read(text_dir + "cover.xhtml").decode("utf-8", "replace")
             if "<img" not in s:
                 fail(errors, "cover.xhtml 里没有 <img>")
             else:
                 ok("封面页使用 <img>")
-        if "EPUB/text/title_page.xhtml" in names:
-            s = z.read("EPUB/text/title_page.xhtml").decode("utf-8", "replace")
+        if text_dir + "title_page.xhtml" in names:
+            s = z.read(text_dir + "title_page.xhtml").decode("utf-8", "replace")
             if "book-title" not in s:
                 fail(errors, "扉页缺少书名")
             else:

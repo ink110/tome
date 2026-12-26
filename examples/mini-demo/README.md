@@ -6,6 +6,20 @@
 - 目录结构与真实项目一致：`00-收集/` 放语料，`10-画像/` 放画像，`20-输出/` 放成品。
 - 这里不演示采集（那一步需要 B站 cookie 或公众号链接），只演示「已有语料 → epub」。
 
+## 学习版 · 三讲重编为四个问题
+
+[试读《改版之前》](study/read.md) · [下载样书](https://raw.githubusercontent.com/ink110/tome/main/examples/mini-demo/study/sample.epub) · [查看编排方案](study.json)
+
+已编好的例子可以离线重建。原稿中的总纲保留在经典版，学习版的原文区只取三讲的口播稿。核对原话时按原始行匹配，案例文字为编辑转述。尝试从第二章进第三讲，再返回同一案例。
+
+```bash
+python3 -B tome-book/scripts/study_book.py --config examples/mini-demo/study.json --check
+python3 -B tome-book/scripts/study_book.py --config examples/mini-demo/study.json \
+  --out ./study.epub --html-out ./study.html --md-out ./study.md
+```
+
+[如何把自己的材料编成学习版](../../tome-book/references/study.md)
+
 ## 先读合并稿
 
 在仓库根目录运行以下命令。只需 Python，不调用模型，也不用安装 pandoc。已有同名文件时请换一个文件名。
@@ -24,7 +38,7 @@ python3 ~/.claude/skills/tome-book/scripts/build_book.py \
   --out ./mini-demo.epub
 ```
 
-看到「全部通过」后，`mini-demo.epub` 可以直接拖进微信读书。
+完成后用 `python3 -B tome-book/scripts/epub_reader_check.py mini-demo.epub` 复查。官方校验和阅读器实测分开记录。
 
 不指定 `--config` 也可以，构建器会自动识别目录：
 
@@ -36,11 +50,11 @@ python3 ~/.claude/skills/tome-book/scripts/build_book.py \
 
 ## 跑通阅读卡片
 
-示例笔记是「已采集但未提炼」的状态。用 Claude 档位导出任务：
+这三篇示例笔记已经含有人工编辑的速览和正文。若要试验公众号提炼，请使用它们的副本和独立输出目录。用 Claude 档位导出任务：
 
 ```bash
 python3 ~/.claude/skills/tome-wechat/wechat_distill.py \
-  --dir examples/mini-demo/00-收集 --plan
+  --dir "副本目录/00-收集" --plan
 ```
 
 会生成 `_distill-plan.json`。让 Claude 按里面的 `prompt_system` 为每篇写一份 JSON，

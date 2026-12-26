@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}} · Tome</title>
+<style>
+{{CSS}}
+:root{--ink:#202823;--accent:#9d3b21;--green:#245942;--paper:#fcfaf4;--rule:#d9d5c9;--hint:#62675e;--fill:#f2eee3;color-scheme:light dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);margin:0;font:19px/1.9 "Songti SC","Noto Serif CJK SC",STSong,serif}
+header,main{width:min(91%,720px);margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid var(--ink);padding:20px 0 12px;gap:7px;font:15px system-ui,sans-serif}
+header a,.route a,.next a{text-decoration:none}
+nav{display:flex;align-items:center;gap:1.3em}
+nav a{padding:6px 0}
+nav a[aria-current]{color:var(--accent);font-weight:650;border-bottom:1px solid}
+.brand{font:bold 32px/1.12 Georgia;letter-spacing:-1.6px}
+.brand span,.group,.back a,.external a{color:var(--accent)}
+article{padding:2.2em 0 4.5em;outline:none}
+.group,.note,.caption,.route,.next,.link,.back,.external,.recall strong,.quote strong,.limit strong{font-family:system-ui,sans-serif}
+.group{margin:0 0 .8em;font-size:.75em}
+h1{font-size:clamp(29px,4vw,43px);text-wrap:balance}
+#home h1{font-size:clamp(35px,5vw,55px);margin-bottom:.14em}
+#home .note{margin-top:0}
+#home .lead{max-width:33em}
+h2{font-size:1.22em}
+a{text-underline-offset:5px;text-decoration-thickness:1px}
+a:hover{color:var(--accent)}
+.route,.next{margin:.56em 0;padding:0;border:1px solid var(--rule);border-radius:5px;background:var(--fill)}
+.route a,.next a{padding:.79em 1em;display:flex;justify-content:space-between;align-items:center;gap:.55em;font-size:.95em}
+.route a:after,.next a:after{content:"→";font-family:Georgia}
+.next,#home .route+.route{background:var(--green);border-color:var(--green);color:var(--paper)}
+#home .route+.route+.route{background:var(--fill);color:var(--ink);border-color:var(--rule)}
+.route:hover,.next:hover{box-shadow:0 0 0 1px var(--accent)}
+.route a:hover,.next a:hover{color:inherit}
+.link{font-size:.94em;color:var(--green)}
+#home .link{border-top:1px solid var(--rule);padding:.65em 0;margin:0}
+#home .link a{display:block;text-decoration:none}
+.note,.caption{color:var(--hint)}
+.quote{border-color:var(--green)}
+.quote strong,.recall strong,.limit strong{color:var(--green);font-size:.84em}
+.recall{border-color:var(--rule)}
+.source:target,.note:target,.image:target{background:var(--fill);outline:5px solid var(--fill)}
+[id]{scroll-margin-top:30px}
+@media(max-width:580px){body{font-size:18px}header,main{width:89%}header{font-size:14px}nav{gap:.95em}article{padding-top:1.5em}.brand{font-size:28px}.route a,.next a{padding:.8em;font-size:.91em}.note,.caption,.back{font-size:14px}}
+@media(prefers-color-scheme:dark){:root{--ink:#eee9dc;--accent:#f4a887;--green:#a9d4b8;--paper:#1b211d;--rule:#485346;--hint:#b9c0b7;--fill:#28312a}}
+@media print{header{display:none}article[hidden]{display:block}article{break-before:page}}
+</style>
+</head>
+<body>
+<header><a class="brand" href="#home" aria-label="Tome 阅读地图">tome<span>.</span></a>
+<nav aria-label="阅读方式"><a href="#quick">速读</a><a href="#ch1">深读</a><a href="#review">复习</a><a href="#sources">原文</a></nav></header>
+<main>{{PAGES}}</main>
+<script>
+const pages = [...document.querySelectorAll('article')]
+function show() {
+  const item = document.getElementById(location.hash.slice(1))
+  const page = item?.closest('article') || pages[0]
+  for (const p of pages) p.hidden = p !== page
+  const key = page.id.replace(/^(try|answer)\d+$/, 'review').replace(/^src-.+$/, 'sources').replace(/^ch\d+$/, 'ch1')
+  for(const a of document.querySelectorAll('nav a')){
+    if(a.hash === '#' + key) a.setAttribute('aria-current','page')
+    else a.removeAttribute('aria-current')
+  }
+  page.focus({preventScroll:true})
+  if(item && item!==page) item.scrollIntoView()
+  else scrollTo(0,0)
+}
+addEventListener('hashchange',show)
+show()
+</script>
+</body>
+</html>

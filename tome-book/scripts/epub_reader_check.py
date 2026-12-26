@@ -26,6 +26,7 @@ import sys
 import zipfile
 
 JAVA_CANDIDATES = [
+    os.path.join(os.environ["JAVA_HOME"], "bin", "java") if os.environ.get("JAVA_HOME") else "",
     "/opt/homebrew/opt/openjdk@21/bin/java",
     "/opt/homebrew/opt/openjdk/bin/java",
     "/usr/bin/java",

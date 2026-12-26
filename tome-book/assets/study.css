@@ -1,0 +1,27 @@
+@page { margin: 14px; }
+body { font-family: serif; line-height: 1.8; overflow-wrap: break-word; }
+h1, h2, .group, .note { page-break-after: avoid; }
+h1 { font-size: 1.72em; line-height: 1.38; margin: .4em 0 .7em; }
+h2 { font-size: 1.14em; line-height: 1.45; margin: 1.65em 0 .5em; }
+p { margin: .76em 0; text-indent: 0; orphans: 2; widows: 2; }
+a { color: inherit; text-decoration: underline; }
+strong { font-weight: bold; }
+.group, .link, .back, .route, .next, .note, .caption, .external { font-family: sans-serif; }
+.group { font-size: .84em; letter-spacing: .09em; font-weight: bold; }
+.lead { font-size: 1.09em; line-height: 1.8; margin: 1em 0 1.45em; }
+.route, .next { border: 1px solid currentColor; padding: .65em .8em; font-size: .96em; page-break-inside: avoid; }
+.next { font-weight: bold; }
+.route a, .next a { display: block; }
+.back, .note, .caption { font-size: .84em; }
+.note { margin: 1.45em 0 .3em; }
+.link { margin-top: 1em; }
+.back { margin: .6em 0 1.6em; }
+.quote { padding: .15em 0 .15em .9em; border-left: .18em solid; }
+.rule { font-size: 1.08em; font-weight: bold; }
+.limit { margin-bottom: 1em; }
+.recall { margin-top: 1.6em; border-top: 1px solid; padding-top: .9em; }
+img { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+.cover img { width: 100%; max-height: 98vh; object-fit: contain; }
+.image { margin: 1.35em 0; page-break-inside: avoid; }
+.caption { text-align: center; margin-top: .55em; }
+.source { white-space: pre-wrap; }

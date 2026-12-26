@@ -1,23 +1,45 @@
-[![tome · 从资料到书](.github/cover.png)](https://ink110.github.io/ink110/#tome)
+<picture>
+  <source media="(max-width: 640px)" srcset=".github/study-mobile.png">
+  <img src=".github/study.png" width="100%" alt="Tome 学习版《改版之前》 · 什么时候合并，什么时候只给入口？">
+</picture>
 
-**[试读三篇样稿 ↗](https://ink110.github.io/ink110/#tome)**　·　[示例项目](examples/mini-demo)　·　[安装八个技能](#快速开始)　·　[Ink 的全部作品](https://ink110.github.io/ink110/)
+**[先读《改版之前》](examples/mini-demo/study/read.md)**　·　[下载 EPUB 样书](https://raw.githubusercontent.com/ink110/tome/main/examples/mini-demo/study/sample.epub)　·　[安装技能](#快速开始)　·　[全部作品](https://ink110.github.io/ink110/)
 
-# tome
+# Tome
 
-把公开演讲、文章和访谈整理成带来源的 Markdown 和 EPUB。可以从已有笔记开始，也可以按需使用采集、核验和成书技能。
+把散落的演讲、访谈、公众号文章和笔记，编成一本能在微信读书里读、查、练的书。可以从现成文稿开始，保留案例和出处。
 
-*Turn notes and public talks into a source-linked reading copy or an EPUB.*
+*Turn talks and notes into a book you can study. Compare cases, try a new scenario, and jump back to the source.*
 
-## 先在本地编一本小书
+## 先读一章
 
-在仓库根目录执行。这个例子只需 Python 3.9+，无需登录、调用模型或安装 Pandoc。
+为什么把三份数据合起来，用户少做了重复劳动，把五个页面合起来，活跃度却掉了三成？
+
+[从第二章开始](examples/mini-demo/study/read.md#ch2)，看看两个团队做选择时各自忽略了什么。再去[博物馆试一题](examples/mini-demo/study/read.md#try2)，条件一变，你的方案还成立吗？
+
+《改版之前》把三讲虚构素材按四个问题重新编排。正文里的「原文」可以点回讲稿，再从证据旁边返回案例。练习与参考判断分开，阅读时可以直接跳到下一章。
+
+| 想怎么读 | 打开这里 |
+| --- | --- |
+| 先抓重点和例外 | [快速阅读](examples/mini-demo/study/read.md#quick) |
+| 跟着案例看选择 | [深度阅读](examples/mini-demo/study/read.md#ch1) |
+| 合上书还能讲清吗 | [复习与实践](examples/mini-demo/study/read.md#review) |
+| 想知道原话怎么说 | [三讲原稿](examples/mini-demo/study/read.md#sources) |
+
+## 把你的材料编成书
+
+安装后可以直接说「把这几份讲稿编成微信读书学习版。按我在工作中会碰到的问题分章，把结论相反的案例放在一起。每章留一道新场景练习，原话能跳回去查。再给我一份离线试读。」
+
+助手负责阅读、选材和编辑。[学习版脚本](tome-book/references/study.md)核对引文并生成书内链接。现成方案只需要 Python 3.9+，可以离线编书，无需 Pandoc、账号或 API。
 
 ```bash
-python3 tome-book/scripts/build_book.py --config examples/mini-demo/book.json \
-  --md-only --md-mode reading --md-out ./mini-demo.md
+git clone https://github.com/ink110/tome.git
+cd tome
+python3 -B tome-book/scripts/study_book.py --config examples/mini-demo/study.json \
+  --out 阅读.epub --html-out 试读.html --md-out 阅读.md
 ```
 
-打开 `mini-demo.md`，先读虚构人物林舟的总纲，再看三次分享如何对应到不同章节。目标已存在时请更换文件名。要生成 EPUB，请看[成书步骤](examples/mini-demo/#跑通成书)。
+打开 `试读.html` 可在浏览器里切换阅读路径。输出参数可单独选用，已有同名文件会保留。EPUB 交付前请[检查阅读器兼容性](tome-book/SKILL.md#验收)。想保留原先的逐讲顺序和时间戳，见[经典版示例](examples/mini-demo/#先读合并稿)。
 
 ## 这是什么
 
@@ -74,7 +96,7 @@ flowchart LR
 
 ## 成书和单篇剪藏
 
-- 从已有笔记生成 EPUB 时可选经典版或保留原文版。参数和配置见 [构建指南](tome-book/references/build-details.md)。
+- 从已有笔记生成 EPUB 时可选[学习版](tome-book/references/study.md)、经典版或保留原文版。旧版参数和配置见 [构建指南](tome-book/references/build-details.md)。
 - 交付前使用 `epub_reader_check.py` 核对结构和图片。请准备 Java 与 EPUBCheck 完整发行包，用 `EPUBCHECK` 指定其中的 jar。缺少工具时报告待验，不自动下载。
 - 单篇剪藏先按 [来源](tome-clip/references/sources.md) 分流，再按 [图文组装指南](tome-clip/references/assembly.md) 整理。路由日志会隐藏临时链接和代理参数。
 
@@ -193,9 +215,9 @@ python3 ~/.claude/skills/lecture-notes/scripts/doctor.py
 | `lecture-notes` | 笔记 | 长讲座 / 大会 / 圆桌 / 本地音视频 → Obsidian 总览 + 每场笔记；ASR/视觉可选本地或在线 |
 | `tome-portrait` | 解构 | 来源地图 → 分片调研 → 六类画像 → 核验表 → 三次人工闸门 |
 | `tome-spread` | 传播 | 筛出真正传播广的内容，输出案例卡、选题清单、结构模板 |
-| `tome-book` | 成书 | 合并 Markdown + 构建 EPUB，表格转卡片、口播分段、目录校验 |
+| `tome-book` | 成书 | 按问题编学习版、按原序编经典版或保留图文。导出 Markdown、EPUB，学习版可离线试读 |
 
-## 先跑一下示例
+## 经典版示例
 
 `examples/mini-demo/` 是一个可以离线跑通的虚构项目（3 篇口播稿 → 一本 EPUB），
 不需要 cookie，不需要 API Key：

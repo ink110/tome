@@ -53,11 +53,11 @@ python3 ~/.claude/skills/tome/scripts/doctor.py   # 检查 pandoc / Chrome / coo
 | 给公众号**专辑 / 账号列表 / 批量** | `tome-wechat` | 其余 |
 | 要解构一个人 / 做画像 / 做核验 | `tome-portrait` | 采集类（资料已在项目里） |
 | 要传播复盘 / 找选题 / 拆爆款 | `tome-spread` | 采集类 |
-| 已有 md，要合并成书 / 出 epub | `tome-book` | 采集、画像 |
+| 已有原稿，要合并成书、出 EPUB、按问题编学习版或加复习练习 | `tome-book` | 采集、画像 |
 | 从零做一本人物书 | `tome-portrait`（它会按步骤调用其他环） | 一次加载全部 |
 
 **出书硬标准**：交给用户的 epub 必须能被微信读书和 Apple 图书同时正常显示图片。
-两个构建器已内置修复，但**每次交付前仍要跑**
+学习版可直接编 EPUB，经典版与图文保留版使用 Pandoc。**每次交付前都要跑**
 `python3 ~/.claude/skills/tome-book/scripts/epub_reader_check.py 书.epub`，
 要求 epubcheck 0 error / 0 warning 才算完成。踩坑记录见
 `tome-book/references/epub-reader-compat.md`。

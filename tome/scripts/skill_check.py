@@ -36,7 +36,9 @@ PROFILES = {
         "本地视频": VIDEO, "在线视频": VIDEO+" yt-dlp",
         "视频号元数据": "node puppeteer tome-clip/scripts/sph_meta.js tome-clip/scripts/sph_fetch.py",
         "Eagle导入": "eagle tome-clip/scripts/eagle_upload.py"},
-    "tome-book": {"仅合并 Markdown": TOME+" tome-book/scripts/build_book.py",
+    "tome-book": {"学习版": "tome-book/scripts/study_book.py tome-book/scripts/study_render.py "
+                              "tome-book/assets/study.css tome-book/assets/reader.html tome-book/assets/study-cover.png",
+                  "仅合并 Markdown": TOME+" tome-book/scripts/build_book.py",
                   "经典成书": BOOK+" tome-book/scripts/build_book.py tome-book/scripts/epub_compat.py",
                   "保留原文成书": "pandoc3 tome-book/scripts/build_preserve.py tome-book/scripts/epub_compat.py",
                   "保留版自动封面": "py:PIL", "封面截图": "chrome tome-book/scripts/make_cover.py",
@@ -102,6 +104,8 @@ def present(key):
     if key == "epubcheck":
         return cached_jar() is not None
     if key == "java-runtime":
+        if os.environ.get("JAVA_HOME") and executable(Path(os.environ["JAVA_HOME"])/"bin/java"):
+            return True
         return any(executable(Path(p)) for p in ("/opt/homebrew/opt/openjdk@21/bin/java",
             "/opt/homebrew/opt/openjdk/bin/java")) or (sys.platform != "darwin" and bool(shutil.which("java"))) or (
             sys.platform == "darwin" and any(Path("/Library/Java/JavaVirtualMachines").glob("*/Contents/Home/bin/java")))
