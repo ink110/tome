@@ -669,8 +669,7 @@ def update_index(topic_dir, title, publish, url):
         with open(idx_path, encoding="utf-8") as f:
             existing = f.read()
         content = existing.rstrip() + f"\n- {note_ref(title)} — {row_date} · [公众号]({url})\n"
-    with open(idx_path, "w", encoding="utf-8") as f:
-        f.write(content)
+    store.atomic(idx_path, content)
     return idx_path
 
 # ---------------------------------------------------------------- 专辑 / 列表
@@ -953,6 +952,8 @@ def scan_topic_notes(topic_dir):
         if not fn.endswith(".md") or fn.startswith("_"):
             continue
         path = os.path.join(collect, fn)
+        if Path(path).is_symlink():
+            continue
         try:
             text = Path(path).read_text(encoding="utf-8")
         except Exception:
@@ -974,6 +975,7 @@ def scan_topic_notes(topic_dir):
             "source": fm.get("source") or "",
             "published": fm.get("published") or "",
             "album": fm.get("album") or "",
+            "biz": urllib.parse.parse_qs(urllib.parse.urlsplit(fm.get("album_url", "")).query).get("__biz", [""])[0],
             "album_id": fm.get("album_id") or "",
             "album_order": int(fm["album_order"]) if str(fm.get("album_order", "")).isdigit() else None,
         })
@@ -1005,7 +1007,7 @@ def _album_block(meta, items, notes_by_key):
 def write_album_index(topic_dir, specs, articles):
     idx_path = os.path.join(topic_dir, "index.md")
     notes = scan_topic_notes(topic_dir)
-    notes_by_key = {article_key(n["source"]): n for n in notes if n.get("source")}
+    notes_by_key = {article_key(n["source"], n["biz"]): n for n in notes if n.get("source")}
     blocks = [_album_block(meta, items, notes_by_key) for meta, items in specs]
     total_rows = sum(len(items) for _, items in specs)
     summary = (f"> 去重后 {len(articles)} 篇；专辑条目合计 {total_rows}。"
@@ -1032,15 +1034,12 @@ def write_album_index(topic_dir, specs, articles):
         pat = re.compile(r"<!-- wechat-album:%s:start -->.*?<!-- wechat-album:%s:end -->"
                          % (re.escape(aid), re.escape(aid)), re.S)
         if pat.search(text):
-            text = pat.sub(block, text, count=1)
+            text = pat.sub(lambda _: block, text, count=1)
         else:
             text = text.rstrip() + "\n\n" + block + "\n"
 
     text = re.sub(r"\n{3,}", "\n\n", text).rstrip() + "\n"
-    tmp = idx_path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.replace(tmp, idx_path)
+    store.atomic(idx_path, text)
     return idx_path
 
 
@@ -1083,6 +1082,10 @@ def retry_existing(note, folder_id, reuse):
     state = store.state_path(project, path)
     before = path.read_bytes()
     text = before.decode("utf8")
+    # Never repair a matching snippet inside a generated reading card.
+    prefix, sep, text = text.partition("\n## 正文（原文）\n")
+    if not sep:
+        prefix, text = "", prefix
     if state.is_file():
         record = json.loads(state.read_text(encoding="utf8"))
         if record["note"] != path.name or record["source"] != note["source"]:
@@ -1112,14 +1115,15 @@ def retry_existing(note, folder_id, reuse):
         return None
     for it in pending:
         old = it["rendered"]
-        if not old or old not in text:
+        pattern = re.compile(r"^" + re.escape(old) + r"(?=\r?$)", re.M)
+        if not old or not pattern.search(text):
             raise ValueError("原引用已编辑，保留笔记，请核对缺图")
         store.media_job(it, project, download, uploader(folder_id, path.stem), reuse)
         if it.get("downloaded"):
             new = render_stored(it)
-            text = text.replace(old, new)
+            text = pattern.sub(lambda _: new, text)
             it["rendered"] = new
-    store.replace_note(path, text, store.digest(before))
+    store.replace_note(path, prefix + sep + text, store.digest(before))
     store.remember(project, path, note["source"], items)
     return {"title": note["title"], "note_path": str(path), **store.media_stats(pending)}
 
@@ -1400,7 +1404,7 @@ def run_batch(args):
         return 1
 
     topic_dir = str(tc.project_dir(topic))
-    existing = {article_key(n["source"]): n for n in scan_topic_notes(topic_dir)
+    existing = {article_key(n["source"], n["biz"]): n for n in scan_topic_notes(topic_dir)
                 if n.get("source")}
     existing_keys = set(existing)
 

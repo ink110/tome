@@ -97,12 +97,18 @@ def split_note(text):
 
 def split_existing(after):
     """把「已有 AI 区块 + 出处块 + 正文」拆开；兼容首次运行与 --force。"""
-    after = re.sub(re.escape(AI_START) + r".*?" + re.escape(AI_END) + r"\n?",
-                   "", after, flags=re.S).strip("\n")
-    if "## 正文（原文）" in after:
-        head, body = after.split("## 正文（原文）", 1)
-        head = "\n".join(l for l in head.splitlines() if l.strip() != "---").strip()
-        return head, body.lstrip("\n")
+    after = after.strip("\n")
+    if after.startswith(AI_START):
+        _, end, after = after.partition(AI_END)
+        if not end:
+            raise ValueError("原卡片缺少结束标记，请先核对原稿")
+        after = after.strip("\n")
+    marker = re.search(r"(?m)^## 正文（原文）[ \t]*$", after)
+    if marker:
+        head = after[:marker.start()].strip("\n")
+        if head.startswith("---\n"):
+            head = head[4:].lstrip("\n")
+        return head, after[marker.end():].lstrip("\n")
     lines = after.splitlines()
     i = 0
     while i < len(lines) and not lines[i].strip():
@@ -129,13 +135,6 @@ def clean_for_model(body, limit=None):
         tail = (limit - len(marker)) // 2
         text = text[:limit - len(marker) - tail] + marker + text[-tail:]
     return text
-
-
-def atomic_write(path, text):
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.replace(tmp, path)
 
 
 # ---------------------------------------------------------------- 模型
@@ -237,7 +236,7 @@ def compose(fm, block, head, body):
     parts = ["---", fm.strip(), "---", "", block]
     if head.strip():
         parts += ["", "---", "", head.strip()]
-    parts += ["", "## 正文（原文）", "", body.strip(), ""]
+    parts += ["", "## 正文（原文）", "", body.strip("\n"), ""]
     return "\n".join(parts)
 
 
@@ -247,7 +246,7 @@ def is_distilled(path):
             head = f.read(6000)
     except Exception:
         return False
-    return bool(re.search(r"^ai_distilled:\s*true\s*$", head, re.M))
+    return bool(re.search(r"^ai_distilled:\s*true\s*$", split_note(head)[0], re.M))
 
 
 def note_meta(path, text=None):
@@ -299,7 +298,7 @@ def commit(task, data, model_label):
             or not data["summary"].strip() or not isinstance(data.get("key_points"), list)
             or not any(isinstance(p, str) and p.strip() for p in data["key_points"])):
         raise ValueError("缺少有效摘要或观点，保留原稿，待重新提炼")
-    if "<!-- wechat-ai:" in json.dumps(data, ensure_ascii=False) or not all(
+    if any(token in json.dumps(data, ensure_ascii=False) for token in ("<!-- wechat-ai:", "## 正文（原文）")) or not all(
             isinstance(x, str) for x in data["key_points"]):
         raise ValueError("卡片含保留标记或观点格式不正确")
     extra = cards.extras(data, task["body"], task["clean"], len(task["sections"]), one_line)
@@ -625,7 +624,7 @@ def write_report(note_dir, model, stats):
     reports_dir = os.path.join(os.path.dirname(note_dir), "_meta", "reports")
     os.makedirs(reports_dir, exist_ok=True)
     path = os.path.join(reports_dir, "_ai-report.md")
-    atomic_write(path, "\n".join(lines))
+    store.atomic(path, "\n".join(lines))
     return path
 
 
@@ -640,7 +639,7 @@ def update_index(topic_dir, note_dir):
         text = pat.sub(block, text, count=1)
     else:
         text = text.rstrip() + "\n\n" + block + "\n"
-    atomic_write(idx, re.sub(r"\n{3,}", "\n\n", text).rstrip() + "\n")
+    store.atomic(idx, re.sub(r"\n{3,}", "\n\n", text).rstrip() + "\n")
 
 
 # ---------------------------------------------------------------- 主流程
@@ -750,9 +749,10 @@ def main():
               flush=True)
         try:
             for n, p in enumerate(todo, 1):
-                title = note_meta(p)[2]["title"]
+                title = Path(p).stem
                 t0 = time.time()
                 try:
+                    title = note_meta(p)[2]["title"]
                     data = distill_one(p, model)
                     stats["ok"] += 1
                     print(f"[{n}/{len(todo)}] ✓ {title} "

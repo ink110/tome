@@ -104,3 +104,19 @@ class Reading(Fixture):
             d.commit(d.prepare(path), dict(DATA, why=d.AI_END), "fixture")
         d.commit(d.prepare(path), dict(DATA, content_type="政策"), "fixture")
         self.assertIn("适用范围和时效待核", path.read_text())
+
+    def test_preserve_indentation_markers_and_body_examples(self):
+        source = "    第一行\n在正文里提到 ## 正文（原文） 的用法。\n" + d.AI_START + "\n示例\n" + d.AI_END
+        path = self.note(body=source)
+        for _ in range(2):
+            d.commit(d.prepare(path), DATA, "fixture")
+        self.assertEqual(d.prepare(path)["body"], source)
+
+    def test_damaged_card_keeps_original(self):
+        path = self.note()
+        d.commit(d.prepare(path), DATA, "fixture")
+        path.write_text(path.read_text().replace(d.AI_END, ""))
+        initial = path.read_bytes()
+        with self.assertRaises(ValueError):
+            d.prepare(path)
+        self.assertEqual(path.read_bytes(), initial)

@@ -3,7 +3,7 @@
   <img src=".github/study.png" width="100%" alt="Tome 学习版《改版之前》 · 什么时候合并，什么时候只给入口？">
 </picture>
 
-**[在线试读](examples/mini-demo/study/read.md)** · [下载 EPUB](https://raw.githubusercontent.com/ink110/tome/main/examples/mini-demo/study/sample.epub) · [安装](#快速开始) · [作品](https://ink110.github.io/ink110/)
+**[在线试读](examples/mini-demo/study/read.md)** · [公众号导读](examples/wechat-demo/) · [下载 EPUB](https://raw.githubusercontent.com/ink110/tome/main/examples/mini-demo/study/sample.epub) · [安装](#快速开始) · [作品](https://ink110.github.io/ink110/)
 
 # Tome
 
@@ -40,6 +40,21 @@ python3 -B tome-book/scripts/study_book.py --config examples/mini-demo/study.jso
 ```
 
 打开 `试读.html` 可在浏览器里切换阅读路径。输出参数可单独选用，已有同名文件会保留。EPUB 交付前请[检查阅读器兼容性](tome-book/SKILL.md#验收)。想保留原先的逐讲顺序和时间戳，见[经典版示例](examples/mini-demo/#先读合并稿)。
+
+## 公众号收藏太多，先读哪篇？
+
+<picture>
+  <source media="(max-width: 640px)" srcset=".github/wechat-mobile.png">
+  <img src=".github/wechat.png" width="100%" alt="Tome WeChat 专题导读。常规店规指向东门，当晚的检修公告让人改走北门。">
+</picture>
+
+一本店规、一条临时公告，单独读都没错。放在一起，才知道今晚该往哪走。
+
+**[读两篇原文做个判断](examples/wechat-demo/read.md#ch1) · [换个条件试一题](examples/wechat-demo/read.md#try1) · [下载《取书之前》](https://raw.githubusercontent.com/ink110/tome/main/examples/wechat-demo/sample.epub)**
+
+把一批公众号笔记交给 [Tome WeChat](tome-wechat/SKILL.md)，可以直接说「我只有十分钟。先挑一篇值得细读的，再找一篇能改变我判断的。重复的标出来，给我留一道明天还能试着回答的问题。」
+
+卡片保留适用条件和原文位置。导读把相关材料放在一起，标明可略读的转载和缺失的证据。想看它怎么工作，可以[用一条命令跑完虚构书店示例](examples/wechat-demo/)。
 
 ## 这是什么
 
@@ -210,7 +225,7 @@ python3 ~/.claude/skills/lecture-notes/scripts/doctor.py
 | --- | --- | --- |
 | `tome` | 中枢 | 判断你在哪一步，只加载对应的子技能；不直接采集或排版 |
 | `tome-bili` | 采集 | 单视频 / 多分 P / 合集批量 → 字幕、口播稿、播放数据、清单 |
-| `tome-wechat` | 采集 | 专辑 / 账号列表 / 批量 → 笔记 + 媒体 + 阅读卡片 + 去重 |
+| `tome-wechat` | 采集 | 专辑 / 文章清单 → 阅读卡片、专题导读、去重核对与学习方案 |
 | `tome-clip` | 采集 | 单篇链接（公众号文章 / 小红书图文·视频 / 视频号 / 本地视频）→ 图文笔记 |
 | `lecture-notes` | 笔记 | 长讲座 / 大会 / 圆桌 / 本地音视频 → Obsidian 总览 + 每场笔记；ASR/视觉可选本地或在线 |
 | `tome-portrait` | 解构 | 来源地图 → 分片调研 → 六类画像 → 核验表 → 三次人工闸门 |
@@ -267,7 +282,7 @@ python3 ~/.claude/skills/tome-book/scripts/build_book.py \
 ```text
 tome/                中枢：阶段判断、调度、交接物约定
 tome-bili/           B 站采集脚本 + 解析参考
-tome-wechat/         公众号采集、阅读卡片、媒体去重
+tome-wechat/         公众号采集、阅读卡片、专题导读与学习方案
 tome-clip/           单篇采集：公众号 / 小红书图文·视频 / 视频号 → 图文笔记
 lecture-notes/       长讲座 / 大会 / 圆桌 / 本地音视频 → Obsidian 笔记
 tome-portrait/       来源地图、画像规格、核验、项目初始化

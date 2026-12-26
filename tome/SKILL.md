@@ -50,6 +50,7 @@ python3 ~/.claude/skills/tome/scripts/doctor.py   # 检查 pandoc / Chrome / coo
 | --- | --- | --- |
 | 给 B站链接 / 要字幕 / 要播放数据 | `tome-bili` | 其余 |
 | 给**单篇**公众号文章 / 小红书图文·视频 / 视频号 / 本地视频 | `tome-clip` | 其余 |
+| 已有公众号笔记，要阅读卡片、专题导读或按问题选读 | `tome-wechat`，需要出书时再接 `tome-book` | 重新采集 |
 | 给公众号**专辑 / 账号列表 / 批量** | `tome-wechat` | 其余 |
 | 要解构一个人 / 做画像 / 做核验 | `tome-portrait` | 采集类（资料已在项目里） |
 | 要传播复盘 / 找选题 / 拆爆款 | `tome-spread` | 采集类 |
@@ -128,7 +129,7 @@ python3 ~/.claude/skills/tome-book/scripts/build_book.py --project "<项目>" ..
 | 第一次用、配模型 / 配信息源 / 拿 cookie | `tome/references/setup.md` |
 | B站字幕 / 合集 / 播放数据 | `tome-bili` |
 | 公众号单篇 / 小红书图文·视频 / 视频号 / 本地视频 → 图文笔记 | `tome-clip` |
-| 公众号专辑 / 账号列表 / 批量 / 阅读卡片 / 去重 | `tome-wechat` |
+| 公众号专辑 / 账号列表 / 批量 / 阅读卡片 / 专题导读 / 去重 | `tome-wechat` |
 | 人物画像、核验表、G1/G2/G3、成书流程 | `tome-portrait` |
 | 无互动数据时的传播筛选 | `tome-spread/references/selection.md` 第八节 |
 | 微信语料成书 staging / 转义 / `--config` | `tome-book/references/wechat-book.md` |

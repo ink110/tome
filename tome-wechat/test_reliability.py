@@ -237,3 +237,28 @@ class Reliable(Fixture):
             _, rows = a.enumerate_album("https://mp.weixin.qq.com/mp/appmsgalbum?__biz=studioA&album_id=123")
         self.assertEqual(rows[0]["key"], a.article_key(URL))
         self.assertNotEqual(rows[0]["key"], a.article_key(OTHER))
+
+    def test_repair_changes_body_only(self):
+        with patch.object(a, "fetch_html", return_value=HTML), patch.object(a, "download", side_effect=OSError()):
+            self.assertEqual(self.batch()[0], 3)
+        path, = self.notes.glob("*.md")
+        d.commit(d.prepare(path), DATA, "fixture")
+        text = path.read_text()
+        warning = next(line for line in text.splitlines() if "下载失败" in line)
+        path.write_text(text.replace(d.AI_END, warning + "\n" + d.AI_END))
+        with patch.object(a, "download", side_effect=self.picture):
+            self.assertEqual(self.batch()[0], 0)
+        card, original = path.read_text().split("## 正文（原文）")
+        self.assertIn(warning, card)
+        self.assertNotIn(warning, original)
+
+    def test_album_owner_fallback(self):
+        url = "https://mp.weixin.qq.com/s?mid=1234&idx=1"
+        album = {"name": "书店", "id": "12", "order": 1,
+                 "url": "https://mp.weixin.qq.com/mp/appmsgalbum?__biz=studioA&album_id=12"}
+        body = a.build_note("新客", "编辑", "2026-12-26", "", url, TEXT, albums=[album])
+        (self.notes / "新客.md").write_text(body)
+        with patch.object(a, "fetch_html") as fetch:
+            rc, output = self.batch()
+        self.assertEqual(rc, 0, output)
+        fetch.assert_not_called()

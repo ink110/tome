@@ -27,7 +27,7 @@ python3 ~/.claude/skills/tome-wechat/wechat_article.py --url <文章链接> \
 ```
 
 - 默认专题 `素材收集`；笔记写 `<专题>/00-收集/`，并更新该专题 `index.md`。
-- 媒体默认存库根 `eagle-cache/articles/<专题>/`（Obsidian 模式）或 `<专题>/assets/`（folder 模式）；启用 Eagle 时额外上传一份并保留 `eagle://` 溯源。
+- 媒体默认存库根 `eagle-cache/`（Obsidian 模式）或 `<专题>/assets/`（folder 模式）；启用 Eagle 时额外上传一份并保留 `eagle://` 溯源。
 - `--dry-run`：只解析预览，不下载 / 上传 / 写文件。
 
 ### 图片消息（无正文纯图帖）
@@ -36,11 +36,11 @@ python3 ~/.claude/skills/tome-wechat/wechat_article.py --url <文章链接> \
 
 ### 文章内视频 → 图文笔记
 
-`wechat_article.py` 已经会解析腾讯视频 iframe 的 `videoPageInfos`，取最高清 mp4 下载到库根 `eagle-cache/articles/<专题>/`（带 `Referer`），笔记里以 `![[eagle-cache/articles/<专题>/xxx.mp4]]` 引用。**抓取只到「拿到 mp4」，转写和图文笔记交给 `tome-clip`**：
+`wechat_article.py` 已经会解析腾讯视频 iframe 的 `videoPageInfos`，取最高清 mp4 下载到库根 `eagle-cache/`（带 `Referer`），笔记里以 `![[eagle-cache/实际文件名.mp4]]` 引用。**抓取只到「拿到 mp4」，转写和图文笔记交给 `tome-clip`**：
 
 ```bash
 python3 ~/.claude/skills/tome-clip/scripts/video_note.py \
-  --file "<库根>/eagle-cache/articles/<专题>/<视频文件>.mp4" \
+  --file "<库根>/eagle-cache/<视频文件>.mp4" \
   --title "<文章标题>" --source-url "<文章链接>"
 ```
 
