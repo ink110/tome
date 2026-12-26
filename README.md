@@ -1,22 +1,23 @@
-<div align="center">
+[![tome · 从资料到书](.github/cover.png)](https://ink110.github.io/ink110/#tome)
+
+**[试读三篇样稿 ↗](https://ink110.github.io/ink110/#tome)**　·　[示例项目](examples/mini-demo)　·　[安装八个技能](#快速开始)　·　[Ink 的全部作品](https://ink110.github.io/ink110/)
 
 # tome
 
-**把公开资料，整理成一本能读的书。**
+把公开演讲、文章和访谈整理成带来源的 Markdown 和 EPUB。可以从已有笔记开始，也可以按需使用采集、核验和成书技能。
 
-采集 → 人物解构 → 传播复盘 → EPUB 成书
+*Turn notes and public talks into a source-linked reading copy or an EPUB.*
 
-一套给 [Claude Code](https://claude.com/claude-code) 用的技能（skills），不是独立应用。
+## 先在本地编一本小书
 
-[![License](https://img.shields.io/badge/license-MIT-2f6f4e.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.9%2B-3776ab.svg)](https://www.python.org/)
-[![Claude Code](https://img.shields.io/badge/Claude%20Code-skills-d97757.svg)](https://claude.com/claude-code)
+在仓库根目录执行。这个例子只需 Python 3.9+，无需登录、调用模型或安装 Pandoc。
 
-作者：[ink](https://github.com/ink110)
+```bash
+python3 tome-book/scripts/build_book.py --config examples/mini-demo/book.json \
+  --md-only --md-mode reading --md-out ./mini-demo.md
+```
 
-</div>
-
----
+打开 `mini-demo.md`，先读虚构人物林舟的总纲，再看三次分享如何对应到不同章节。目标已存在时请更换文件名。要生成 EPUB，请看[成书步骤](examples/mini-demo/#跑通成书)。
 
 ## 这是什么
 

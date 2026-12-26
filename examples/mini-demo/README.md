@@ -6,6 +6,14 @@
 - 目录结构与真实项目一致：`00-收集/` 放语料，`10-画像/` 放画像，`20-输出/` 放成品。
 - 这里不演示采集（那一步需要 B站 cookie 或公众号链接），只演示「已有语料 → epub」。
 
+## 先读合并稿
+
+在仓库根目录运行以下命令。只需 Python，不调用模型，也不用安装 pandoc。已有同名文件时请换一个文件名。
+
+```bash
+python3 tome-book/scripts/build_book.py --config examples/mini-demo/book.json --md-only --md-mode reading --md-out ./mini-demo.md
+```
+
 ## 跑通成书
 
 在仓库根目录执行：

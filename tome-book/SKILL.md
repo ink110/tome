@@ -5,6 +5,8 @@ description: tome 成书环。把一个 Obsidian 项目合并成一本可进微�
 
 # tome-book · 成书
 
+只要合并稿或没有 pandoc 时，使用 `--md-only --md-out 新文件.md`，不传 `--out`。可加 `--md-mode reading` 预览阅读版，默认保留归档信息。
+
 ## 运行前自动检查
 
 默认安装目录为 `~/.claude/skills/`。若不同，把下方路径替换为本套技能的实际父目录。

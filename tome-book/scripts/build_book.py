@@ -1043,6 +1043,7 @@ def main():
                     help="pandoc 路径；默认自动查找（见 tome_common.pandoc_bin）")
     ap.add_argument("--work", default=None)
     ap.add_argument("--keep-work", action="store_true")
+    ap.add_argument("--md-only", action="store_true", help="只生成合并稿，不需要 pandoc，须指定 --md-out")
     ap.add_argument("--no-md", action="store_true")
     ap.add_argument("--no-validate", action="store_true")
     args = ap.parse_args()
@@ -1055,18 +1056,41 @@ def main():
     project = args.project or config.get("project")
     if project:
         project = os.path.abspath(os.path.expanduser(project))
+    if not project and config.get("parts"):
+        project = str(Path(args.config).expanduser().resolve().parent)
     if not project and not config.get("parts"):
         raise SystemExit("需要 --project 或 --config")
+    title = args.title or config.get("title") or (os.path.basename(project) if project else "未命名")
+    subtitle = args.subtitle or config.get("subtitle", "")
+    author = args.author or config.get("author", "")
+    editor = args.editor or config.get("editor", "")
+    if args.md_only:
+        if args.no_md or args.out or not args.md_out:
+            ap.error("--md-only 需要 --md-out，不能与 --no-md 或 --out 同用")
+        parts = parts_from_config(config, project) if config.get("parts") else detect_parts(project, title, args.mode)
+        if not any(part["items"] for part in parts):
+            raise SystemExit("没有可合并的章节")
+        target = Path(args.md_out).expanduser().absolute()
+        if target.suffix.lower() not in (".md", ".markdown"):
+            ap.error("--md-out 请使用 .md 或 .markdown 后缀")
+        _, reader_md = build_markdown(parts, title, subtitle, author, editor,
+                                      args.mode, args.md_mode, args.date,
+                                      roots=(project, os.getcwd()))
+        target.parent.mkdir(exist_ok=True, parents=True)
+        try:
+            with target.open("x", encoding="utf-8") as dest:
+                dest.write(reader_md)
+        except FileExistsError:
+            ap.error("目标文件已存在，请更换 --md-out 路径")
+        print(f"已合并 {sum(len(p['items']) for p in parts)} 份文稿 → {target}")
+        return
+
     pandoc = args.pandoc or tc.pandoc_bin()
     if not pandoc:
         raise SystemExit("找不到 pandoc。请安装 pandoc，或在 ~/.config/tome/config.json 里设置 tools.pandoc。")
     if not os.path.exists(pandoc):
         raise SystemExit(f"找不到 pandoc：{pandoc}")
 
-    title = args.title or config.get("title") or (os.path.basename(project) if project else "未命名")
-    subtitle = args.subtitle or config.get("subtitle", "")
-    author = args.author or config.get("author", "")
-    editor = args.editor or config.get("editor", "")
     edition = f"阅读优化版 · {args.date}" if args.mode == "reading" else f"归档版 · {args.date}"
     # 构建过程会切换工作目录，相对路径必须先转成绝对路径
     out = os.path.abspath(os.path.expanduser(
