@@ -3,7 +3,7 @@
   <img src=".github/study.png" width="100%" alt="Tome 学习版《改版之前》 · 什么时候合并，什么时候只给入口？">
 </picture>
 
-**[先读《改版之前》](examples/mini-demo/study/read.md)**　·　[下载 EPUB 样书](https://raw.githubusercontent.com/ink110/tome/main/examples/mini-demo/study/sample.epub)　·　[安装技能](#快速开始)　·　[全部作品](https://ink110.github.io/ink110/)
+**[在线试读](examples/mini-demo/study/read.md)** · [下载 EPUB](https://raw.githubusercontent.com/ink110/tome/main/examples/mini-demo/study/sample.epub) · [安装](#快速开始) · [作品](https://ink110.github.io/ink110/)
 
 # Tome
 
@@ -13,9 +13,9 @@
 
 ## 先读一章
 
-为什么把三份数据合起来，用户少做了重复劳动，把五个页面合起来，活跃度却掉了三成？
+合并三份数据，用户少做了重复劳动。合并五个页面，活跃度却掉了三成。为什么两次改版的结果相反？
 
-[从第二章开始](examples/mini-demo/study/read.md#ch2)，看看两个团队做选择时各自忽略了什么。再去[博物馆试一题](examples/mini-demo/study/read.md#try2)，条件一变，你的方案还成立吗？
+[从第二章开始](examples/mini-demo/study/read.md#ch2)，看看哪条线索改变了设计决策。再去[博物馆试一题](examples/mini-demo/study/read.md#try2)，条件一变，你的方案还成立吗？
 
 《改版之前》把三讲虚构素材按四个问题重新编排。正文里的「原文」可以点回讲稿，再从证据旁边返回案例。练习与参考判断分开，阅读时可以直接跳到下一章。
 
