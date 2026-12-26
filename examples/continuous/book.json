@@ -1,0 +1,25 @@
+{
+  "project": "examples/mini-demo",
+  "title": "改版之前",
+  "author": "林舟 · 虚构案例",
+  "cover": "examples/continuous/cover.png",
+  "parts": [
+    {
+      "title": "林舟的三次分享",
+      "items": [
+        {
+          "path": "00-收集/001：用户说的需求不是真需求.md",
+          "title": "用户说的需求不是真需求"
+        },
+        {
+          "path": "00-收集/002：把复杂留给系统.md",
+          "title": "把复杂留给系统"
+        },
+        {
+          "path": "00-收集/003：一次失败的改版复盘.md",
+          "title": "一次失败的改版复盘"
+        }
+      ]
+    }
+  ]
+}

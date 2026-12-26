@@ -1,13 +1,13 @@
 ---
 name: tome-book
-description: Tome 成书。把指定的 Markdown、公众号原文或讲稿编成微信读书 EPUB、学习版或合并稿。适用于「做成书」「导出 EPUB」「按问题重编」「加复习卡和迁移练习」「保留原文配图」「阅读优化」「为电子书设计封面」等请求。单篇采集由 tome-clip 处理。
+description: Tome 成书。把指定的 Markdown、公众号原文或讲稿编成能连续阅读、随时回看完整原文的 EPUB 和离线网页，也能做学习版或合并稿。适用于「做成书」「导出 EPUB」「按问题重编」「加复习卡和迁移练习」「保留原文配图」「阅读优化」「为电子书设计封面」等请求。单篇采集由 tome-clip 处理。
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # tome-book · 成书
 
-从读者的目的选择路径。要读懂并用到工作中、重组知识架构，或要练习、复习和案例对照，优先编学习版。只要合并、逐集归档或图文原貌时走对应旧流程。已明确的范围无需重复确认。
+普通成书默认**连续阅读＋完整原文**。正文从第一篇开始，段落自然接续，不插任务、确认页或下一篇按钮。让读者从目录进入所有原文，导读和练习只在需要时加入。只处理用户指定的材料，保留原稿，不用摘要替代全文。
 
 ## 运行前自动检查
 
@@ -16,12 +16,25 @@ metadata:
 只看本次需要的分支。缺必需项就说明缺什么、还能做什么，暂停受影响的步骤。登录、联网和权限另验。
 若无法运行命令或找不到检查器，标明环境未验证，只做可核实的文字工作。不要自动安装、上传或切换外部服务。
 
+## 默认成书
+
+读[连读编排、选图和验收](references/continuous.md)。用 Python 3.9+ 和指定封面可离线构建，不需要 Pandoc。按文件次序传入 --notes，也可改用 --project 或 --config。生成同名 EPUB 和离线 HTML。若生成同名 .media 文件夹，交付网页时一起带上。需要源文件包时加 --originals-out，额外核对隐私和授权范围。
+
+```bash
+python3 -B ~/.claude/skills/tome-book/scripts/build_book.py --notes "01.md" "02.md" \
+  --title "书名" --out "书名.epub"
+```
+
+含讲稿和大量幻灯片的笔记，先核对原稿范围和连续读起来最自然的版本。长串配图择要放在对应段落旁，全部附件仍留在原文。总览可标 original_only。不要自行将未提供的现场录音、原版课件或外链计作已收录。
+
+希望同时学习时加 --guide study.json，把导读与练习放在独立目录。明确要求只做问题学习版、仅合并稿或经典排版时选下面的专用方式。
+
 ## 选择成书方式
 
 | 读者需要 | 构建器 | 交付 |
 |---|---|---|
 | 学习版 · 带着问题读，换个情境练 | `study_book.py` | 速读、深读、复习及原文互链。EPUB、离线 HTML、Markdown 按需生成 |
-| 经典版 · 总纲与逐讲归档 | `build_book.py` | 保留原序。MD 默认保留时间戳，EPUB 分段降噪 |
+| 经典版 · 总纲与逐讲归档 | `build_book.py --mode reading` | 保留原序。MD 默认保留时间戳，EPUB 分段降噪 |
 | 保留版 · 大会笔记、课件、图文原貌 | `build_preserve.py` | 按配置保留原始标题、结构与图片 |
 
 ## 封面设计
@@ -44,7 +57,7 @@ python3 -B ~/.claude/skills/tome-book/scripts/study_book.py --config study.json 
 
 试走三条路径，核对关键来源与跳回位置。提供原文保留范围、核验状态和读者能直接打开的结果。要另存完整编辑笔记和全部时间戳时，同时使用经典归档或原文保留流程。
 
-## 经典版和保留版
+## 旧版兼容与仅合并
 
 经典版只要合并稿或没有 Pandoc 时，使用 `--md-only --md-out 新文件.md`，不传 `--out`。可加 `--md-mode reading` 预览阅读版。
 
@@ -74,11 +87,11 @@ python3 ~/.claude/skills/tome-book/scripts/build_preserve.py \
 
 ## 经典版 · 一条命令
 
-人物画像项目已经有固定目录，直接用包装脚本：
+人物画像项目的包装脚本也默认连读。明确要经典版时指定 --mode reading。
 
 ```bash
 python3 ~/.claude/skills/tome-portrait/scripts/make_book.py \
-  --project "<项目目录>" \
+  --project "<项目目录>" --mode reading \
   --subtitle "一个连续创业者的决策、叙事与自我证明" \
   --cover "/path/cover.png"
 ```
@@ -104,6 +117,6 @@ python3 ~/.claude/skills/tome-book/scripts/epub_reader_check.py 书.epub
 - 核实官方校验确实执行且零错误、零警告。脚本跳过或只有退出码 0 均不算通过。
 - 抽看封面、目录跳转、首中尾内页和图片。未实机打开时写明未验证的阅读器。
 - 同时交付 MD 和 EPUB 时核对章节数与顺序、案例和关键结论，说明两者路径与待处理项。
-- 大于 100 MB 或图片上千张，按每卷约 12 章切卷并逐卷核验。
+- 大书保留全本。需要便携分卷时另做并逐卷核验。
 - 图片不显示或整本空白先读 `references/epub-reader-compat.md`。
 - 调整表格或口播读 `references/reading-rules.md`。公众号汇编读 `references/wechat-book.md`。

@@ -1,6 +1,6 @@
 ---
 name: tome
-description: 公开资料整理成书的中枢技能（CORE）。当用户说「把这些公开资料整理成书」「把这个人做成书」「从 B站 / 公众号采集到成书」「公开资料成书」「tome」时使用。tome 先判断阶段，再调度 tome-bili / tome-clip / tome-wechat / tome-portrait / tome-spread / tome-book；不跳过采集与核验直接写书。
+description: 把本地笔记或公开资料编成连续阅读、可回看完整原文的 EPUB 与离线网页。当用户说「把这些公开资料整理成书」「把这个人做成书」「从 B站 / 公众号采集到成书」「公开资料成书」「tome」时使用。tome 先判断阶段，再调度 tome-bili / tome-clip / tome-wechat / tome-portrait / tome-spread / tome-book；不跳过采集与核验直接写书。
 ---
 
 # tome · 公开资料成书中枢
@@ -26,8 +26,10 @@ description: 公开资料整理成书的中枢技能（CORE）。当用户说「
                            ↓
                      tome-spread    传播复盘（可选）
                            ↓
-                     tome-book      md + epub 成书
+                     tome-book      EPUB + HTML 连读与原文
 ```
+
+已有原稿直接成书时优先分派 tome-book，默认连续阅读并附完整原文。正文直接开篇，保留全部原稿和可用附件。需要时另加导读与练习，不让读者逐篇点击。公众号已有稿件且只需出书时无须重新采集或生成卡片。
 
 ## 首次使用
 
@@ -58,7 +60,7 @@ python3 ~/.claude/skills/tome/scripts/doctor.py   # 检查 pandoc / Chrome / coo
 | 从零做一本人物书 | `tome-portrait`（它会按步骤调用其他环） | 一次加载全部 |
 
 **出书硬标准**：交给用户的 epub 必须能被微信读书和 Apple 图书同时正常显示图片。
-学习版可直接编 EPUB，经典版与图文保留版使用 Pandoc。**每次交付前都要跑**
+默认连读和学习版可直接编 EPUB，经典版与图文保留版使用 Pandoc。**每次交付前都要跑**
 `python3 ~/.claude/skills/tome-book/scripts/epub_reader_check.py 书.epub`，
 要求 epubcheck 0 error / 0 warning 才算完成。踩坑记录见
 `tome-book/references/epub-reader-compat.md`。

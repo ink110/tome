@@ -1,5 +1,7 @@
 # 成书
 
+默认 make_book.py 导出连读与完整原文共存的 EPUB、离线 HTML 和合并稿。按 tome-book 的 references/continuous.md 检查素材与验收，正文不插学习任务。下方描述 --mode reading 经典版。
+
 > 一本书，两种格式：Obsidian 里的合并 md（检索版）+ 微信读书里的 epub（通读版）。
 > 内容必须一致；区别只在排版和交互，不在信息量。
 
@@ -110,7 +112,7 @@
 ## 四、构建命令
 
 ```bash
-python3 ~/.claude/skills/tome-portrait/scripts/make_book.py \
+python3 ~/.claude/skills/tome-portrait/scripts/make_book.py --mode reading \
   --project "<项目目录>" \
   --title "<人物>·思维操作系统 2.0" \
   --subtitle "<一句话副标题>" \
@@ -119,7 +121,7 @@ python3 ~/.claude/skills/tome-portrait/scripts/make_book.py \
   --cover "<项目目录>/assets/cover.png"   # 不给则自动生成
 
 # 或直接用 tome-book skill
-python3 ~/.claude/skills/tome-book/scripts/build_book.py \
+python3 ~/.claude/skills/tome-book/scripts/build_book.py --mode reading \
   --project "<项目目录>" \
   --title "<人物>·思维操作系统 2.0" \
   --out "<输出目录>/<人物>·思维操作系统2.0（阅读版）.epub" \

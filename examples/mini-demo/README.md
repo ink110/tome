@@ -6,6 +6,10 @@
 - 目录结构与真实项目一致：`00-收集/` 放语料，`10-画像/` 放画像，`20-输出/` 放成品。
 - 这里不演示采集（那一步需要 B站 cookie 或公众号链接），只演示「已有语料 → epub」。
 
+## 连读与完整原文
+
+[连读三讲](../continuous/read.md)　·　[构建同款双版本样书](../continuous/)
+
 ## 学习版 · 三讲重编为四个问题
 
 [试读《改版之前》](study/read.md) · [下载样书](https://raw.githubusercontent.com/ink110/tome/main/examples/mini-demo/study/sample.epub) · [查看编排方案](study.json)

@@ -1,5 +1,7 @@
 # 构建参数与旧书修复
 
+普通成书见[默认连读和原文](continuous.md)。以下为经典编排、保留版与旧文件修复。经典编排请显式传 --mode reading。
+
 ## 出图兼容：两个构建器都已经内置（2026-11-27 定，别再踩）
 
 **核心事实：图在包里 ≠ 读者看得到。** 微信读书和 Apple 图书各自有一套静默失败规则，
@@ -92,7 +94,7 @@ python3 ~/.claude/skills/tome-book/scripts/make_cover.py \
 非人物画像项目，或要精细控制：
 
 ```bash
-python3 ~/.claude/skills/tome-book/scripts/build_book.py \
+python3 ~/.claude/skills/tome-book/scripts/build_book.py --mode reading \
   --project "<项目根>" \
   --title "<书名>" \
   --subtitle "<一句话副标题>" \
@@ -104,7 +106,7 @@ python3 ~/.claude/skills/tome-book/scripts/build_book.py \
 
 | 参数 | 说明 |
 | --- | --- |
-| `--mode reading` | epub 默认。口播稿分段、弱化时间戳 |
+| `--mode reading` | 经典阅读版。口播稿分段、弱化时间戳 |
 | `--mode archive` | epub 归档。保留完整时间戳 |
 | `--md-mode archive` | md 默认。保留完整时间戳，方便检索原话 |
 | `--md-mode reading` | md 也用分段后的口播稿 |
@@ -130,7 +132,7 @@ python3 ~/.claude/skills/tome-book/scripts/build_book.py \
 
 **微信文章不是这套命名**：文件名是文章标题，正文含 Eagle 图片和裸 `<`。直接 `--project` 会漏掉全部文章；先按 `references/wechat-book.md` staging 成编号稿，再用 `--config` 构建。
 
-阅读版做了哪些排版处理、常见报错怎么排查，见 [references/reading-rules.md](references/reading-rules.md)。
+阅读版做了哪些排版处理、常见报错怎么排查，见 [references/reading-rules.md](reading-rules.md)。
 
 ## 校验
 

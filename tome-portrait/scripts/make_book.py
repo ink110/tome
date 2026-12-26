@@ -67,7 +67,7 @@ def main():
     ap.add_argument("--cover", default=None, help="1200x1800 PNG；不给则自动找 assets/cover.png 或跳过")
     ap.add_argument("--out", default=None)
     ap.add_argument("--md-out", default=None)
-    ap.add_argument("--mode", choices=["reading", "archive"], default="reading")
+    ap.add_argument("--mode", choices=["continuous", "reading", "archive"], default="continuous")
     ap.add_argument("--pandoc", default=None,
                     help="pandoc 路径；默认自动查找（见 tome_common.pandoc_bin）")
     ap.add_argument("--work", default=None)
@@ -80,7 +80,7 @@ def main():
     author = args.author or person
     out = args.out or str(tc.output_dir() / f"{safe_name(title)}（阅读版）.epub")
     pandoc = args.pandoc or tc.pandoc_bin()
-    if not pandoc:
+    if args.mode != "continuous" and not pandoc:
         sys.exit("找不到 pandoc。请安装 pandoc，或在 ~/.config/tome/config.json 里设置 tools.pandoc。")
     md_out = args.md_out or os.path.join(
         root, "20-输出", f"{safe_name(title)}（全书）.md")
@@ -120,8 +120,9 @@ def main():
         "--out", out,
         "--md-out", md_out,
         "--mode", args.mode,
-        "--pandoc", pandoc,
     ]
+    if pandoc:
+        cmd += ["--pandoc", pandoc]
     if args.subtitle:
         cmd += ["--subtitle", args.subtitle]
     if cover:

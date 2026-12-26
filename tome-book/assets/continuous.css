@@ -1,0 +1,206 @@
+body {
+  font-family: "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", serif;
+  line-height: 1.9;
+  margin: 4%;
+  overflow-wrap: break-word;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.5;
+  font-weight: 600;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+h1 {
+  font-size: 1.62em;
+  margin: 0.42em 0 0.55em;
+}
+h2 {
+  font-size: 1.2em;
+  margin: 1.85em 0 0.8em;
+}
+h3 {
+  font-size: 1.06em;
+  margin: 1.5em 0 0.5em;
+}
+p {
+  margin: 0 0 0.85em;
+  orphans: 2;
+  widows: 2;
+}
+p.prose {
+  text-align: justify;
+}
+p.byline,
+p.kicker,
+.meta,
+.note,
+.back,
+.caption,
+.record span,
+.columns {
+  font-family: "PingFang SC", sans-serif;
+  font-size: 0.79em;
+  line-height: 1.75;
+  color: #706a61;
+}
+p.byline {
+  margin-bottom: 2.4em;
+}
+p.kicker,
+.note {
+  color: #9b4028;
+  letter-spacing: 0.075em;
+  margin: 1em 0 0.6em;
+}
+a {
+  color: #9d4828;
+  text-decoration: underline;
+}
+hr {
+  margin: 2.8em auto;
+  border: 0;
+  border-top: 1px solid #c8c3b5;
+  width: 20%;
+}
+.point {
+  margin: 0 0 0.45em;
+  padding-left: 1em;
+  text-indent: -1em;
+}
+.point:before {
+  content: "·　";
+}
+.plate {
+  margin: 1.7em 0 2em;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.callout p {
+  margin: 0;
+}
+.plate img,
+video {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+.caption {
+  font-size: 0.78em;
+  margin-top: 0.6em;
+  line-height: 1.6;
+  text-align: left;
+}
+.passage,
+.quote {
+  margin: 1.2em 0.9em;
+}
+.record {
+  border-top: 1px solid #cbc6ba;
+  padding: 0.6em 0;
+}
+.record p {
+  margin: 0.14em 0;
+  font-size: 0.91em;
+}
+.columns {
+  margin-top: 1.6em;
+}
+.wide {
+  margin: 1.4em 0;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.85em;
+  line-height: 1.65;
+  margin: 1.5em 0;
+}
+td,
+th {
+  vertical-align: top;
+  text-align: left;
+  border-bottom: 1px solid #c6c1b9;
+  padding: 0.45em 0.5em;
+  word-wrap: break-word;
+}
+code {
+  font-size: 0.93em;
+  word-break: break-all;
+}
+.summary {
+  font-size: 1em;
+}
+.note {
+  margin-top: 2em;
+}
+.cover {
+  margin: 0;
+  padding: 0;
+  text-align: center;
+}
+.cover img {
+  max-width: 100%;
+  max-height: 97vh;
+  height: auto;
+}
+nav a {
+  text-decoration: none;
+}
+li {
+  margin: 0.5em 0;
+}
+.edition,
+.credit {
+  display: block;
+  font-family: "PingFang SC", sans-serif;
+  font-weight: 400;
+  color: #706a61;
+  font-size: 0.54em;
+  line-height: 1.8;
+}
+.edition {
+  margin: 0 0 0.9em;
+}
+.credit {
+  margin: 0.9em 0 0.4em;
+}
+.citation {
+  color: inherit;
+  text-decoration: none;
+}
+.quote {
+  font-size: 0.93em;
+  margin: 1em 0 1.9em 1.2em;
+}
+.quote strong {
+  color: #9d4828;
+  font-weight: 400;
+  font-size: 0.84em;
+}
+.metadata,
+.literal {
+  white-space: pre-wrap;
+  word-break: break-all;
+  line-height: 1.55;
+  font: 0.8em/1.6 monospace;
+}
+.metadata {
+  color: #736b61;
+}
+.metadata:last-of-type {
+  margin-bottom: 1.4em;
+}
+.separator {
+  display: none;
+}
+audio {
+  max-width: 100%;
+}
+tbody tr:first-child {
+  font-weight: bold;
+}

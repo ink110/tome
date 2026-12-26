@@ -1,6 +1,10 @@
-# 微信语料成书（staging）
+# 公众号成书
 
-> 适用：`00-收集/` 里是公众号文章标题，不是 `NNN：主题.md`。直接用 `--project` 自动识别会漏掉全部文章。
+默认使用[连读与完整原文](continuous.md)。指定 --notes，或传给 --project 一个存有 00-收集 的专题目录。不需要给文章改名。以下只适用于经典模式 --mode reading。
+
+## 旧版暂存流程
+
+> 适用：`00-收集/` 里是公众号文章标题，不是 `NNN：主题.md`。经典版直接用 `--project` 自动识别会漏掉全部文章。
 
 ## 为什么不能直接构建
 
@@ -51,9 +55,9 @@ body = body.replace("<", "&lt;")
 ## 构建命令
 
 ```bash
-python3 ~/.claude/skills/tome-book/scripts/build_book.py \
+python3 ~/.claude/skills/tome-book/scripts/build_book.py --mode reading \
   --config "$JOB/tmp/book.json" \
-  --mode reading --md-mode archive \
+  --md-mode archive \
   --work "$JOB/tmp/epub-work"
 ```
 

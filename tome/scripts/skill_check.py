@@ -15,6 +15,11 @@ ROOT = Path(__file__).resolve().parents[2]
 HOME = Path.home()
 TOME = "tome/lib/tome_common.py"
 BOOK = "pandoc3 zip " + TOME
+CONTINUOUS = (TOME + " tome-book/scripts/build_book.py tome-book/scripts/continuous.py "
+              "tome-book/scripts/continuous_render.py tome-book/scripts/study_book.py "
+              "tome-book/scripts/study_render.py tome-book/assets/continuous.html "
+              "tome-book/assets/continuous.css tome-book/assets/continuous-web.css "
+              "tome-book/assets/continuous.js tome-book/assets/study-cover.png")
 VIDEO = "~/.local/bin/ffmpeg|ffmpeg ~/.local/bin/ffprobe|ffprobe ~/.local/bin/mlx_whisper|mlx_whisper mlx-model tome-clip/scripts/video_note.py"
 # A capability has conjunctive requirements. An absent optional capability
 # never turns an independent one off. Relative paths start at the skills root.
@@ -27,7 +32,7 @@ PROFILES = {
                     "提炼": TOME+" tome-wechat/wechat_store.py tome-wechat/wechat_guide.py tome-wechat/wechat_cards.py tome-wechat/wechat_distill.py"},
     "tome-portrait": {"画像": TOME+" tome-portrait/scripts/new_project.py",
                       "核验": "tome-portrait/scripts/check.py",
-                      "成书": BOOK+" tome-portrait/scripts/make_book.py tome-book/scripts/build_book.py"},
+                      "成书": CONTINUOUS+" tome-portrait/scripts/make_book.py"},
     "tome-spread": {"传播排序": TOME+" tome-spread/scripts/rank.py"},
     "tome-clip": {
         "识别来源": TOME+" tome-clip/scripts/clip.py",
@@ -36,7 +41,8 @@ PROFILES = {
         "本地视频": VIDEO, "在线视频": VIDEO+" yt-dlp",
         "视频号元数据": "node puppeteer tome-clip/scripts/sph_meta.js tome-clip/scripts/sph_fetch.py",
         "Eagle导入": "eagle tome-clip/scripts/eagle_upload.py"},
-    "tome-book": {"学习版": "tome-book/scripts/study_book.py tome-book/scripts/study_render.py "
+    "tome-book": {"默认连读与完整原文": CONTINUOUS,
+                  "学习版": "tome-book/scripts/study_book.py tome-book/scripts/study_render.py "
                               "tome-book/assets/study.css tome-book/assets/reader.html tome-book/assets/study-cover.png",
                   "仅合并 Markdown": TOME+" tome-book/scripts/build_book.py",
                   "经典成书": BOOK+" tome-book/scripts/build_book.py tome-book/scripts/epub_compat.py",

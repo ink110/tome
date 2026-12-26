@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="referrer" content="no-referrer"/><title>{{TITLE}}</title>
+<style>{{CSS}}</style></head>
+<body>
+<header class="bar" id="bar"><div class="bar-wrap">
+<span class="name"><span>{{TITLE}}</span></span><span id="where"></span>
+<button id="switch" type="button">完整原文</button>
+<button id="open" type="button" aria-haspopup="dialog"><svg viewBox="0 0 16 13" aria-hidden="true"><path d="M0 1h16M0 6.5h16M0 12h16" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>目录</button>
+</div></header>
+{{PAGES}}
+<dialog id="drawer" aria-label="阅读目录">
+<div class="top">{{COVER}}
+<div class="work"><b>{{TITLE}}</b><small>{{COUNT}} 篇　·　{{AUTHOR}}</small></div>
+<button id="close" aria-label="关闭目录" autofocus>×</button></div>
+<div id="tabs"><button data-for="flow">连读正文</button><button data-for="source">完整原文</button>{{GUIDE}}</div>
+<div id="toc">{{TOC}}</div>
+<div id="settings"><button data-diff="-1" aria-label="减小字号">字 −</button><output id="scale"></output><button data-diff="1" aria-label="增大字号">字 ＋</button><button id="shade">夜间</button></div>
+</dialog>
+<dialog id="photo" aria-label="查看大图"><img id="big" alt=""/><button aria-label="关闭大图" id="dismiss">×</button></dialog>
+<script>{{JS}}</script></body></html>

@@ -187,7 +187,7 @@ def sources(plan, root):
     return result
 
 
-def compose(plan, root):
+def compose(plan, root, *, include_appendix=True):
     record(plan, "全书", "title author opening", "cover cover_design sources chapters")
     if "cover_design" in plan:
         design = plan["cover_design"]
@@ -281,7 +281,7 @@ def compose(plan, root):
         answers.append(key)
     home.add("link", "按来源查原文", "sources")
     quick.add("next", "用新场景检验判断", "review")
-    original = [src.appendix(root, assets) for src in refs.values()]
+    original = [src.appendix(root, assets) for src in refs.values()] if include_appendix else []
     pages = [home, *deep, quick, review, *tasks, *answers, index, *original]
     for page in pages[1:]:
         page.add("back", "返回阅读地图", "home")

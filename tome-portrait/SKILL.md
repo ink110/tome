@@ -59,7 +59,7 @@ description: tome 解构环。把一个公众人物的公开分享（B站合集�
 | 5 | 综合画像：6 类、26–36 条、四段式、4 道验证 | `references/portrait-spec.md` |
 | **G2** | **人工确认画像结构（分类、条目、语气）** | — |
 | 6 | 核验：每条结论打 3 星，列矛盾清单，对核心结论做反证搜索 | `references/verify.md` |
-| 7 | 成书：一本内容源，md + epub 两种格式（`make_book.py` 末尾自动跑 epub_reader_check 验收） | `references/book.md` |
+| 7 | 成书：默认连读和完整原文，生成 EPUB、离线 HTML 和合并稿（`make_book.py` 末尾自动跑 epub_reader_check 验收） | `references/book.md` |
 | 8 | 传播复盘（可选）：8–12 个案例 + 10–15 个选题 + 3–5 个结构模板；无互动数据时用代理指标 | `tome-spread` skill |
 | **G3** | **最终验收** | — |
 

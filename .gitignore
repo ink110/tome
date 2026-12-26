@@ -23,3 +23,5 @@ node_modules/
 *.tmp
 _distill-plan.json
 _distill-results.json
+
+!/examples/continuous/sample.epub

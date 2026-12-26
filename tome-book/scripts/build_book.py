@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""从 Obsidian 项目构建一本「阅读优化」epub + 合并 md。
+"""默认生成连续阅读和完整原文共存的 EPUB 与离线网页。旧版可选 --mode reading 或 archive。
 
-一条命令做三件事：
+经典构建器做三件事：
   1. 合并：总纲 / 逐集 / 外部素材 / 传播案例 / 附录
   2. 清洗：frontmatter、---、H1、口播稿分段、时间戳
   3. 后处理：表格转卡片、封面、扉页、篇章页、nav/NCX、OPF、CSS、打包
@@ -396,7 +396,7 @@ def parts_from_config(config, project):
                 path = it["path"]
                 if not os.path.isabs(path):
                     path = os.path.join(project, path)
-                items.append({"path": path, "title": it.get("title") or os.path.splitext(os.path.basename(path))[0]})
+                items.append({**it, "path": path, "title": it.get("title") or os.path.splitext(os.path.basename(path))[0]})
         parts.append({
             "kind": p.get("kind", "chapters"),
             "title": p.get("title", ""),
@@ -1035,8 +1035,14 @@ def main():
     ap.add_argument("--no-cover", action="store_true", help="不生成封面")
     ap.add_argument("--out", default=None)
     ap.add_argument("--md-out", default=None)
-    ap.add_argument("--mode", choices=["reading", "archive"], default="reading",
-                    help="epub 的模式；阅读版默认 reading")
+    ap.add_argument("--mode", choices=["continuous", "reading", "archive"], default="continuous",
+                    help="默认连续阅读并附完整原文；reading 和 archive 为经典模式")
+    ap.add_argument("--notes", nargs="+", help="按给定顺序编入这些 Markdown / TXT 文件")
+    ap.add_argument("--vault", help="授权查找附件的知识库根目录")
+    ap.add_argument("--guide", help="可选的 study.json，同一批原稿的独立导读和练习")
+    ap.add_argument("--html-out", help="离线阅读页。未指定时与 EPUB 同名；单独给此项只出 HTML")
+    ap.add_argument("--originals-out", help="另存按原路径保留的 Markdown 和本地附件 ZIP")
+    ap.add_argument("--check", action="store_true", help="只核对连读、原文、图片和导读，不写文件")
     ap.add_argument("--md-mode", choices=["reading", "archive"], default="archive",
                     help="合并 md 的模式；默认 archive，保留完整时间戳便于检索")
     ap.add_argument("--pandoc", default=None,
@@ -1053,6 +1059,17 @@ def main():
         with open(os.path.expanduser(args.config), encoding="utf-8") as f:
             config = json.load(f)
 
+    if args.check and any((args.out, args.html_out, args.md_out, args.originals_out)):
+        ap.error("--check 不写入文件，请移除输出参数")
+    if (args.mode != "continuous" or args.md_only) and any(
+            (args.html_out, args.guide, args.originals_out, args.check, args.vault)):
+        ap.error("网页、原稿包、导读和连读检查仅适用于默认成书模式")
+    if args.notes:
+        if args.config:
+            ap.error("--notes 和 --config 只选一个")
+        paths = [Path(name).expanduser().resolve() for name in args.notes]
+        config["project"] = os.path.commonpath([p.parent for p in paths])
+        config["parts"] = [{"items": [{"path": str(p), "title": p.stem, "auto_title": True} for p in paths]}]
     project = args.project or config.get("project")
     if project:
         project = os.path.abspath(os.path.expanduser(project))
@@ -1083,6 +1100,36 @@ def main():
         except FileExistsError:
             ap.error("目标文件已存在，请更换 --md-out 路径")
         print(f"已合并 {sum(len(p['items']) for p in parts)} 份文稿 → {target}")
+        return
+
+    if args.mode == "continuous":
+        from continuous_render import publish
+        if config.get("parts"):
+            parts = parts_from_config(config, project)
+        elif not any((Path(project) / "10-画像").glob("*思维操作系统*.md")):
+            files = sorted(f for f in (Path(project) / "00-收集").glob("*.md") if not f.name.startswith("_"))
+            parts = [{"items": [{"path": str(f), "title": f.stem, "auto_title": True} for f in files]}]
+        else:
+            parts = detect_parts(project, title, args.mode)
+            # Legacy auto-detection only recognized numbered episode filenames.
+            seen = {Path(it["path"]) for part in parts for it in part["items"]}
+            others = [f for f in sorted((Path(project) / "00-收集").glob("*.md"))
+                      if not f.name.startswith("_") and f not in seen]
+            if others:
+                parts.append({"title": "收集原稿", "items": [
+                    {"path": str(f), "title": f.stem, "auto_title": True} for f in others]})
+
+        def markdown():
+            if args.md_mode == "reading":
+                return build_markdown(parts, title, subtitle, author, editor, "reading",
+                                      "reading", args.date, roots=(project, os.getcwd()))[1]
+            return "# " + title + "\n\n" + "\n\n".join(read(it["path"]) for p in parts for it in p["items"])
+
+        byline = " · ".join(x for x in (author, f"{editor} 整理" if editor else "") if x)
+        try:
+            publish(args, config, parts, project, title, byline, subtitle, tc.output_dir, markdown)
+        except (ValueError, OSError) as exc:
+            ap.error(str(exc))
         return
 
     pandoc = args.pandoc or tc.pandoc_bin()
