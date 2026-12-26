@@ -166,11 +166,13 @@ class Source:
 
 def sources(plan, root):
     result = {}
+    seen = set()
     for spec in entries(plan, "sources"):
         record(spec, "来源", "id title path", "start stop url whole")
         sid = spec["id"]
-        if not re.fullmatch(r"[A-Za-z0-9_-]+", sid) or sid in result:
-            raise ValueError(f"来源编号需唯一且为英文、数字、短横线或下划线 {sid}")
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", sid) or sid.lower() in seen:
+            raise ValueError(f"来源编号需唯一（忽略大小写），只用英文字母、数字、短横线或下划线 {sid}")
+        seen.add(sid.lower())
         if "whole" in spec and type(spec["whole"]) is not bool:
             raise ValueError(f"{sid} 的 whole 需要布尔值")
         path = local(root, spec["path"])

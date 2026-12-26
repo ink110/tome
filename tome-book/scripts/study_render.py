@@ -62,16 +62,17 @@ def md_text(text):
 
 
 def markdown(pages, assets, parent):
+    # GitHub normalizes explicit HTML IDs to lowercase, but not link destinations.
     index_links(pages)
     out = []
     for page in pages:
-        out.extend([f'<a id="{page.id}"></a>', md_text(page.group), "# " + md_text(page.title)])
+        out.extend([f'<a id="{page.id.lower()}"></a>', md_text(page.group), "# " + md_text(page.title)])
         for b in page.blocks:
             if b.anchor:
-                out.append(f'<a id="{b.anchor}"></a>')
+                out.append(f'<a id="{b.anchor.lower()}"></a>')
             text = md_text(b.text)
             if b.kind in LINKS:
-                href = quote(b.target, safe=":/?&=%+#") if b.kind == "external" else "#" + b.target
+                href = quote(b.target, safe=":/?&=%+#") if b.kind == "external" else "#" + b.target.lower()
                 out.append(f"[{text}]({href})")
             elif b.kind == "image":
                 path = Path(os.path.relpath(assets[b.target], parent)).as_posix()

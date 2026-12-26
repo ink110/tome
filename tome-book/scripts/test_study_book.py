@@ -68,7 +68,15 @@ class StudyBook(unittest.TestCase):
         self.assertIn("出现多次", self.run_plan("--check", success=False))
         self.data["chapters"][0]["cases"][0]["line"] = 10
         self.run_plan("--md-out", "书.md")
-        self.assertIn("](#src-A-l10)", (self.root / "书.md").read_text(encoding="utf-8"))
+        self.assertIn("](#src-a-l10)", (self.root / "书.md").read_text(encoding="utf-8"))
+
+    def test_github_source_anchors_and_case_collisions(self):
+        self.run_plan("--md-out", "书.md")
+        md = (self.root / "书.md").read_text(encoding="utf-8")
+        self.assertIn('id="src-a-l8"', md)
+        self.assertIn('](#src-a-l8)', md)
+        self.data["sources"].append(dict(self.data["sources"][0], id="a"))
+        self.run_plan("--check", success=False)
 
     def test_supplied_line_must_match(self):
         self.data["chapters"][0]["cases"][0]["line"] = 9
