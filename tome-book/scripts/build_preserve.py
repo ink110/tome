@@ -14,6 +14,7 @@ tome-book v2.0 — 保留版构建器 (preserve mode)
 """
 import argparse, glob, html, json, os, re, shutil, subprocess, sys, zipfile
 from datetime import date
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
@@ -292,6 +293,35 @@ strong { font-weight:600; }
 '''
 
 
+def cover_asset(config, project, folder, byline):
+    """Keep the image bytes, filename and package media type consistent."""
+    folder = Path(folder)
+    if config.get("cover"):
+        file = Path(config["cover"]).expanduser()
+        if not file.is_absolute() and (Path(project) / file).is_file():
+            file = Path(project) / file
+        with file.open("rb") as f:
+            magic = f.read(8)
+        if magic == b"\x89PNG\r\n\x1a\n":
+            name, kind = "cover.png", "image/png"
+        elif magic.startswith(b"\xff\xd8\xff"):
+            name, kind = "cover.jpg", "image/jpeg"
+        else:
+            raise ValueError("封面需要本地 PNG 或 JPEG")
+        shutil.copy2(file, folder / name)
+        return name, kind
+    title, subtitle = config.get("title", "Untitled"), config.get("subtitle", "")
+    try:
+        from make_cover import render
+        render(folder / "cover.png", title=title, subtitle=subtitle, author=byline)
+        return "cover.png", "image/png"
+    except (OSError, ValueError, ImportError) as exc:
+        print(f"尝试本地文字封面。{exc}")
+        if make_cover(str(folder / "cover.jpg"), [title] + ([subtitle] if subtitle else []), byline=byline):
+            return "cover.jpg", "image/jpeg"
+        return "", ""
+
+
 def build_epub(config_path, out_epub, vault_root, work_dir=None, do_md_out=None, do_validate=True):
     config = json.loads(read(config_path))
     project_dir = os.path.dirname(os.path.abspath(config_path))
@@ -403,15 +433,10 @@ def build_epub(config_path, out_epub, vault_root, work_dir=None, do_md_out=None,
     write(os.path.join(text_dir, "title_page.xhtml"), tp)
 
     # Cover：微信读书靠 cover-image + <meta name="cover"> 认封面，缺了会静默吞图
-    has_cover = False
-    if config.get("cover") and os.path.exists(config["cover"]):
-        shutil.copy2(config["cover"], os.path.join(media_dir, "cover.jpg"))
-        has_cover = True
-    else:
-        cover_lines = [title] + ([subtitle] if subtitle else [])
-        has_cover = make_cover(os.path.join(media_dir, "cover.jpg"), cover_lines, byline=byline)
+    cover_name, cover_type = cover_asset(config, project_dir, media_dir, byline)
+    has_cover = bool(cover_name)
     if has_cover:
-        cover_xhtml = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" lang="zh-CN">\n<head><meta charset="utf-8"/><title>封面</title></head>\n<body>\n<div class="cover"><p><img src="../media/cover.jpg" alt="封面" class="cover" /></p></div>\n</body></html>'
+        cover_xhtml = f'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" lang="zh-CN">\n<head><meta charset="utf-8"/><title>封面</title></head>\n<body>\n<div class="cover"><p><img src="../media/{cover_name}" alt="封面" class="cover" /></p></div>\n</body></html>'
         write(os.path.join(text_dir, "cover.xhtml"), cover_xhtml)
 
     # OPF
@@ -420,7 +445,7 @@ def build_epub(config_path, out_epub, vault_root, work_dir=None, do_md_out=None,
     manifest += '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>\n'
     manifest += '<item id="css" href="styles/stylesheet1.css" media-type="text/css"/>\n'
     if has_cover:
-        manifest += '<item id="cover_img" href="media/cover.jpg" media-type="image/jpeg" properties="cover-image"/>\n'
+        manifest += f'<item id="cover_img" href="media/{cover_name}" media-type="{cover_type}" properties="cover-image"/>\n'
         manifest += '<item id="cover_xhtml" href="text/cover.xhtml" media-type="application/xhtml+xml"/>\n'
         spine += '<itemref idref="cover_xhtml" linear="yes"/>\n'
     manifest += '<item id="title_page_xhtml" href="text/title_page.xhtml" media-type="application/xhtml+xml"/>\n'

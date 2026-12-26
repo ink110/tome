@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1200px;height:1800px;overflow:hidden;background:#f2efdf;color:#171916;position:relative;font-family:"Helvetica Neue","Arial","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+body[data-style="orbit"]{background:#182caf;color:#fffced}
+body[data-style="fold"]{background:#fc5728;color:#1b1917}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+header,footer{left:74px;right:74px;position:absolute;display:flex;align-items:center;justify-content:space-between;gap:30px;z-index:1;line-height:1.2}
+header{top:70px;font-weight:650;font-size:39px}
+footer{bottom:68px;padding-top:28px;border-top:3px solid;font-size:31px;font-weight:550}
+.left{display:flex;align-items:center;gap:26px;max-width:850px}
+.mark{display:flex;gap:6px;transform:skewX(-20deg);margin-left:7px}
+.mark i{display:block;background:currentColor;width:10px;height:35px}
+.mark i:last-child{background:var(--spot)}
+#kicker{letter-spacing:3px}
+#year{font-weight:500;letter-spacing:1px}
+#titlebox{position:absolute;left:65px;right:65px;top:165px;height:409px;display:flex;flex-direction:column;justify-content:center}
+h1{line-height:1.13;font-weight:900;font-family:"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;letter-spacing:-.055em;text-wrap:balance;overflow-wrap:anywhere;-webkit-text-stroke:.015em currentColor}
+#subtitle{font-size:50px;letter-spacing:2px;line-height:1.35;font-weight:550;margin:28px 7px 0;text-wrap:balance}
+#subtitle:empty{display:none}
+#author{max-width:805px;letter-spacing:1.2px}
+#brand{font-size:49px;font-weight:760;letter-spacing:-3px}
+#brand b{color:var(--spot)}
+#paper{pointer-events:none;z-index:2;opacity:.135;mix-blend-mode:multiply}
+</style>
+<body data-style="{{STYLE}}" style="--spot:{{ACCENT}}">
+<canvas id="art" width="1200" height="1800"></canvas>
+<header><div class="left"><div class="mark"><i></i><i></i><i></i></div><div id="kicker">{{KICKER}}</div></div><div id="year">{{YEAR}}</div></header>
+<div id="titlebox"><h1>{{TITLE}}</h1><div id="subtitle">{{SUBTITLE}}</div></div>
+<footer><div id="author">{{AUTHOR}}</div><div id="brand">tome<b>.</b></div></footer>
+<canvas id="paper" width="1200" height="1800"></canvas>
+<script>
+const $=s=>document.querySelector(s),style=document.body.dataset.style;
+const ctx=$('#art').getContext('2d'), TAU=Math.PI*2;
+const accent=getComputedStyle(document.body).getPropertyValue('--spot'),ink='#151615', ivory='#f7f3df';
+function fit(sel,size,height,width){
+  const el=$(sel);
+  do{
+    el.style.fontSize=size+'px';
+    if(el.scrollHeight<=height && el.scrollWidth<=width)break;
+    size-=1;
+  }while(size>8);
+}
+fit('#kicker',39,88,745);fit('#year',39,88,200);fit('#author',32,88,805);
+fit('#subtitle',49,131,1056);
+const room=409-($('#subtitle').offsetHeight?$('#subtitle').offsetHeight+28:0);
+const title=$('h1');
+fit('h1',226,room,1070);
+if(title.offsetHeight>parseFloat(title.style.fontSize)*1.6){
+  // Prefer a single line when its cap height is close to a two-line title.
+  const two=parseFloat(title.style.fontSize);
+  title.style.whiteSpace='nowrap';fit('h1',226,room,1070);
+  if(parseFloat(title.style.fontSize)<two*.82){
+    title.style.whiteSpace='normal';title.style.fontSize=two+'px';
+  }
+}
+function disc(x,y,r,col){
+  ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill();
+}
+function eye(){
+  ctx.save();ctx.translate(600,1070);ctx.rotate(-.34);
+  // Offset ellipses form a cut-paper aperture around the focal point.
+  for(let i=0;i<52;i++){
+    const t=i/51, a=1-t;
+    ctx.beginPath();ctx.ellipse(0,0,753-540*t,396-183*t,.93*t,0,TAU);
+    ctx.lineWidth=2.6+11.7*a**1.6;ctx.strokeStyle=ink;ctx.stroke();
+  }
+  disc(0,0,184,accent);
+  disc(0,0,75,ink);
+  disc(47,-36,21,ivory);
+  ctx.restore();
+}
+function orbit(){
+  ctx.save();ctx.translate(600,1070);ctx.rotate(-.44);
+  for(let j=0;j<2;j++){
+    for(let i=0;i<=122;i++){
+      const p=i/122, t=p*Math.PI;
+      ctx.beginPath();
+      ctx.ellipse((j?1:-1)*210*Math.cos(t/2),0,560-220*p,156+160*p,(j?-1:1)*t*.45,0,TAU);
+      ctx.strokeStyle=j?'rgba(238,255,199,.79)':'rgba(236,244,255,.85)';
+      ctx.lineWidth=1.85;ctx.stroke();
+    }
+  }
+  disc(0,0,110,accent);
+  ctx.restore();
+}
+function fold(){
+  ctx.save();ctx.translate(600,1070);ctx.rotate(-.32);
+  for(let i=0;i<22;i++){
+    const u=i/21, x=-583+i*54, top=-155-220*Math.sin(Math.PI*u), y=290+98*Math.cos(TAU*u);
+    const skew=128*Math.sin(TAU*u);
+    ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x+54,top+9);ctx.lineTo(x+skew+86,y);
+    ctx.lineTo(x+skew+32,y-16);ctx.closePath();
+    const g=ctx.createLinearGradient(x,top,x+skew+32,y);
+    g.addColorStop(0, i%2?ink:ivory);g.addColorStop(1,i%2?'#40291e':'#c5a48b');
+    ctx.fillStyle=g;ctx.fill();
+  }
+  disc(0,0,127,accent);ctx.restore();
+}
+({focus:eye,orbit,fold})[style]();
+const paper=$('#paper').getContext('2d'), px=paper.createImageData(1200,1800);
+let r=42;
+for(let i=0;i<px.data.length;i+=4){
+  r=(Math.imul(1664525,r)+1013904223)>>>0;
+  px.data[i]=px.data[i+1]=px.data[i+2]=r>>>24;px.data[i+3]=140;
+}
+paper.putImageData(px,0,0);
+</script></body></html>

@@ -1,4 +1,5 @@
 """Behavioral tests. Only disposable files and the public example are read."""
+import base64
 import json
 from pathlib import Path
 import posixpath
@@ -47,6 +48,62 @@ class StudyBook(unittest.TestCase):
     def run_plan(self, *args, success=True):
         self.plan.write_text(json.dumps(self.data, ensure_ascii=False), encoding="utf-8")
         return self.cli("--config", self.plan, *args, success=success)
+
+    def test_explicit_jacket_in_two_formats_and_html_alone(self):
+        png = DEMO / "study" / "cover.png"
+        self.run_plan("--cover", png, "--out", self.dest, "--html-out", "book.html")
+        self.run_plan("--cover", png, "--html-out", "solo.html")
+        with zipfile.ZipFile(self.dest) as z:
+            self.assertEqual(z.read("OEBPS/cover.png"), png.read_bytes())
+        for file in ("book.html", "solo.html"):
+            markup = (self.root / file).read_text(encoding="utf8")
+            data = re.search(r'class="jacket".*?data:image/png;base64,([^"]+)', markup)
+            self.assertEqual(base64.b64decode(data[1]), png.read_bytes())
+
+    def test_design_validation_no_output(self):
+        self.data["cover_design"] = {"style": "orbit", "subtitle": "小标题"}
+        self.run_plan("--check")
+        for bad in ({"style": "unknown"}, {"accent": "red;"}, {"year": 2026}, {"url": "file"}):
+            self.data["cover_design"] = bad
+            self.run_plan("--check", success=False)
+        self.assertEqual(set(self.root.iterdir()), {self.note, self.plan})
+
+    def test_cover_fields_are_literal_text(self):
+        from make_cover import template
+        rendered = template("图与文{{YEAR}}", "<script>1</script>", "编辑 & 作者", style="fold")
+        self.assertIn("图与文{{YEAR}}", rendered)
+        self.assertIn("&lt;script&gt;1&lt;/script&gt;", rendered)
+        self.assertIn("编辑 &amp; 作者", rendered)
+
+    def test_jacket_built_for_current_book(self):
+        from make_cover import tc
+        if not tc or not tc.chrome_bin():
+            self.skipTest("browser not configured")
+        self.data["cover_design"] = {"style": "orbit", "subtitle": "重试和取消"}
+        self.run_plan("--out", self.dest, "--html-out", "book.html")
+        with zipfile.ZipFile(self.dest) as z:
+            image = z.read("OEBPS/cover.png")
+            self.assertNotEqual(image, (HERE.parent / "assets" / "study-cover.png").read_bytes())
+            self.assertEqual(int.from_bytes(image[16:20], "big"), 1200)
+            self.assertEqual(int.from_bytes(image[20:24], "big"), 1800)
+        self.assertIn(base64.b64encode(image).decode(),
+                      (self.root / "book.html").read_text(encoding="utf8"))
+
+    def test_cover_does_not_overwrite(self):
+        from make_cover import render
+        path = self.root / "封面.png"
+        path.write_bytes(b"keep")
+        with self.assertRaises(ValueError):
+            render(path, title="原始封面")
+        self.assertEqual(path.read_bytes(), b"keep")
+
+    def test_preserved_png_media_matches_file(self):
+        from build_preserve import cover_asset
+        path = self.root / "图.png"
+        path.write_bytes((DEMO / "study" / "cover.png").read_bytes())
+        name, kind = cover_asset({"cover": path.name}, self.root, self.root, "")
+        self.assertEqual((name, kind), ("cover.png", "image/png"))
+        self.assertEqual(path.read_bytes(), (self.root / name).read_bytes())
 
     def test_read_only_and_no_summary_leak(self):
         before = (self.note.read_bytes(), self.note.stat().st_mtime_ns)

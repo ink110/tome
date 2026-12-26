@@ -41,7 +41,8 @@ PROFILES = {
                   "仅合并 Markdown": TOME+" tome-book/scripts/build_book.py",
                   "经典成书": BOOK+" tome-book/scripts/build_book.py tome-book/scripts/epub_compat.py",
                   "保留原文成书": "pandoc3 tome-book/scripts/build_preserve.py tome-book/scripts/epub_compat.py",
-                  "保留版自动封面": "py:PIL", "封面截图": "chrome tome-book/scripts/make_cover.py",
+                  "保留版文字封面": "py:PIL",
+                  "图形封面": "chrome tome-book/scripts/make_cover.py tome-book/assets/jacket.html",
                   "EPUB验收": "java-runtime epubcheck tome-book/scripts/epub_reader_check.py"},
 }
 MANUAL = {

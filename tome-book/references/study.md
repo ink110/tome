@@ -58,6 +58,6 @@ python3 -B tome-book/scripts/study_book.py --config 教材/study.json --out 教�
 python3 -B tome-book/scripts/epub_reader_check.py 教材/学习版.epub
 ```
 
-输出路径相对于工作目录。参数可单独使用，已有文件不会覆盖。Markdown 包含相对图片路径和 HTML 锚点，移动时连同素材保留相对目录，部分客户端可能不支持锚点跳转。HTML 单文件可离线打开，EPUB 依靠书内链接，无需脚本。正式交付时优先使用带本书书名的封面。已有封面用方案的 `cover` 或 `--cover` 指定。若本机支持封面截图，可在空闲输出路径运行相邻脚本 `make_cover.py --title "实际书名" --subtitle "实际副标题" --kicker "STUDY EDITION" --out 新封面.png`，抽看文字后再指定。没有可用封面时使用通用书封并向用户说明。
+输出路径相对于工作目录。参数可单独使用，已有文件不会覆盖。Markdown 包含相对图片路径和 HTML 锚点，移动时连同素材保留相对目录，部分客户端可能不支持锚点跳转。HTML 单文件可离线打开，EPUB 依靠书内链接，无需脚本。EPUB 和 HTML 共用封面。可用方案里的 `cover` 或命令行 `--cover` 指定图片，也可用 `cover_design` 或 `--cover-style` 生成带书名的图形封面。字段和回退规则见[封面说明](jackets.md)。HTML 点封面和插图能放大，按 Esc 或点大图关闭。
 
 核对每个主题能否从目录抵达，速读能否看见例外，正文能否连续读下一章，答案是否与问题分开，原话和配图能否定位并返回。没有真实读者测试时，只报告检查过的功能。用户想测学习成效时，安排延迟回忆和一个陌生案例，记录选择、依据与改变判断的条件。

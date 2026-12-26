@@ -56,6 +56,14 @@ python3 -B tome-book/scripts/study_book.py --config examples/mini-demo/study.jso
 
 卡片保留适用条件和原文位置。导读把相关材料放在一起，标明可略读的转载和缺失的证据。想看它怎么工作，可以[用一条命令跑完虚构书店示例](examples/wechat-demo/)。
 
+## 给书选一张封面
+
+![同一本虚构样书《取书之前》的聚焦、轨道、折页三种封面](.github/jackets.jpg)
+
+整理案例时，把读者要判断的线索放在焦点上。写团队协作时，用交错的轨道。把工作方法拆成几步，可以试试折页。三种设计都能在本机生成，学习版 EPUB 和离线试读共用同一张书封。
+
+[查看换封面的方法](tome-book/references/jackets.md) · [下载带新封面的《取书之前》](https://raw.githubusercontent.com/ink110/tome/main/examples/wechat-demo/sample.epub)
+
 ## 这是什么
 
 你在 B 站、公众号上看到一个人的大量公开分享——演讲、访谈、文章。它们散落在几百个视频和链接里，看完就忘，也没法检索。

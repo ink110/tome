@@ -112,12 +112,19 @@ def mime(key):
     return "image/png" if key.endswith(".png") else "image/jpeg"
 
 
-def html_book(pages, assets):
+def html_book(pages, assets, cover=None):
     links = {anchor: "#" + anchor for anchor in index_links(pages)}
     images = {k: f"data:{mime(k)};base64," + b64encode(p.read_bytes()).decode()
               for k, p in assets.items()}
     chapters = "\n".join(f'<article tabindex="-1" id="{page.id}">{content(page, links, images)}</article>'
                          for page in pages)
+    if cover:
+        data = cover.read_bytes()
+        fmt = "png" if data.startswith(b"\x89PNG") else "jpeg"
+        jacket = (f'<button class="jacket" aria-label="放大封面" type="button">'
+                  f'<img alt="{esc(pages[0].title)} 封面" '
+                  f'src="data:image/{fmt};base64,{b64encode(data).decode()}"></button>')
+        chapters = chapters.replace('id="home">', 'id="home">' + jacket, 1)
     css = (ASSETS / "study.css").read_text(encoding="utf-8")
     template = (ASSETS / "reader.html").read_text(encoding="utf-8")
     return template.replace("{{CSS}}", css).replace("{{TITLE}}", esc(pages[0].title)).replace(

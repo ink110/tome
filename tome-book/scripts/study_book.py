@@ -6,6 +6,7 @@ import argparse
 from collections import defaultdict
 from dataclasses import dataclass, field
 import json
+import tempfile
 from pathlib import Path
 import re
 from urllib.parse import unquote, urlsplit
@@ -187,7 +188,14 @@ def sources(plan, root):
 
 
 def compose(plan, root):
-    record(plan, "全书", "title author opening", "cover sources chapters")
+    record(plan, "全书", "title author opening", "cover cover_design sources chapters")
+    if "cover_design" in plan:
+        design = plan["cover_design"]
+        record(design, "封面设计", "", "style subtitle author kicker year accent")
+        from make_cover import template
+        if any(not isinstance(v, str) for v in design.values()):
+            raise ValueError("封面设计参数应为文本")
+        template(plan["title"], **design)
     refs = sources(plan, root)
     assets = {}
     chapters = entries(plan, "chapters")
@@ -310,27 +318,46 @@ def build(args):
         return dest
 
     if args.init:
-        if args.out or args.html_out or args.md_out or args.check or args.cover:
+        if args.out or args.html_out or args.md_out or args.check or args.cover or args.cover_style:
             raise ValueError("--init 仅创建方案草稿")
         data = draft(path, args.notes)
         outputs[target(path, ".json")] = (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode()
     else:
-        if args.notes or (args.cover and not args.out):
-            raise ValueError("原稿路径仅用于 --init，--cover 仅用于 --out")
+        if args.notes or ((args.cover or args.cover_style) and not (args.out or args.html_out)):
+            raise ValueError("原稿路径仅用于 --init，封面用于 EPUB 或 HTML")
         if args.check and (args.out or args.html_out or args.md_out):
             raise ValueError("--check 仅校稿，不写输出")
         root = path.resolve().parent
         plan = json.loads(path.read_text(encoding="utf-8-sig"))
         pages, assets = compose(plan, root)
         index_links(pages)
-        if args.out or "cover" in plan:
-            cover = (Path(args.cover).expanduser() if args.cover else
-                     local(root, plan["cover"]) if "cover" in plan else ASSETS / "study-cover.png")
+        if args.cover:
+            cover = Path(args.cover).expanduser()
+        elif "cover" in plan and not args.cover_style:
+            cover = local(root, plan["cover"])
+        else:
+            cover = None
+        if cover:
             media(cover, {})
-        if args.out:
-            outputs[target(args.out, ".epub")] = epub(pages, assets, plan["author"], cover)
-        if args.html_out:
-            outputs[target(args.html_out, ".html")] = html_book(pages, assets).encode()
+        if args.out or args.html_out:
+            with tempfile.TemporaryDirectory(prefix="tome-study-") as temp:
+                if not cover:
+                    fields = {"author": plan["author"], **plan.get("cover_design", {})}
+                    if args.cover_style:
+                        fields["style"] = args.cover_style
+                    try:
+                        from make_cover import render
+                        cover = render(Path(temp) / "cover.png", title=plan["title"], **fields)
+                        print("已生成书名封面", fields.get("style", "focus"))
+                    except (OSError, ValueError, ImportError) as exc:
+                        if args.cover_style or "cover_design" in plan:
+                            raise ValueError(f"未生成指定封面，请核对封面设置或提供本地图片。{exc}") from exc
+                        print(f"使用通用封面。{exc}")
+                        cover = ASSETS / "study-cover.png"
+                if args.out:
+                    outputs[target(args.out, ".epub")] = epub(pages, assets, plan["author"], cover)
+                if args.html_out:
+                    outputs[target(args.html_out, ".html")] = html_book(pages, assets, cover).encode()
         if args.md_out:
             dest = target(args.md_out, ".md")
             outputs[dest] = markdown(pages, assets, dest.parent).encode()
@@ -362,7 +389,10 @@ def main():
     parser.add_argument("notes", nargs="*", help="--init 的原稿路径")
     parser.add_argument("--check", action="store_true", help="只核对方案与原文，不写文件")
     parser.add_argument("--out", help="微信读书 EPUB")
-    parser.add_argument("--cover", help="指定 EPUB 封面 PNG/JPEG")
+    jacket = parser.add_mutually_exclusive_group()
+    jacket.add_argument("--cover", help="指定 EPUB 和 HTML 的封面 PNG/JPEG")
+    jacket.add_argument("--cover-style", choices=("focus", "orbit", "fold", "classic"),
+                        help="根据本书书名生成封面，优先于方案中的 cover")
     parser.add_argument("--html-out", help="离线交互试读 HTML")
     parser.add_argument("--md-out", help="学习版 Markdown")
     try:

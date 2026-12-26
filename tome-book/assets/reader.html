@@ -45,6 +45,18 @@ a:hover{color:var(--accent)}
 [id]{scroll-margin-top:30px}
 @media(max-width:580px){body{font-size:18px}header,main{width:89%}header{font-size:14px}nav{gap:.95em}article{padding-top:1.5em}.brand{font-size:28px}.route a,.next a{padding:.8em;font-size:.91em}.note,.caption,.back{font-size:14px}}
 @media(prefers-color-scheme:dark){:root{--ink:#eee9dc;--accent:#f4a887;--green:#a9d4b8;--paper:#1b211d;--rule:#485346;--hint:#b9c0b7;--fill:#28312a}}
+#home:has(.jacket){display:flow-root}
+#home[hidden]{display:none}
+.jacket{padding:0;display:block;margin:0 0 1.6em 1.9em;float:right;width:32%;background:none;border:0;cursor:zoom-in;box-shadow:0 3px 5px #2c221819,0 14px 29px #2c22182b}
+.jacket img{width:100%;height:auto}
+#home .route{clear:both}
+#zoom{margin:auto;padding:0;border:0;color:white;background:none;overflow:visible;max-width:95vw;max-height:96vh}
+#zoom::backdrop{background:#111d}
+#zoom img{max-width:94vw;max-height:90vh;object-fit:contain;cursor:zoom-out}
+#zoom button{display:block;cursor:pointer;color:white;background:transparent;padding:.46em 1em;border:0;margin:0 auto;font-size:15px}
+.image img{cursor:zoom-in}
+.image img:focus-visible,.jacket:focus-visible{outline:3px solid var(--accent)}
+@media(max-width:600px){.jacket{width:34%;margin:0 0 1.1em 16px}#home .lead{clear:both;padding-top:.1em}#home h1{font-size:clamp(27px,8vw,38px)}}
 @media print{header{display:none}article[hidden]{display:block}article{break-before:page}}
 </style>
 </head>
@@ -52,9 +64,31 @@ a:hover{color:var(--accent)}
 <header><a class="brand" href="#home" aria-label="Tome 阅读地图">tome<span>.</span></a>
 <nav aria-label="阅读方式"><a href="#quick">速读</a><a href="#ch1">深读</a><a href="#review">复习</a><a href="#sources">原文</a></nav></header>
 <main>{{PAGES}}</main>
+<dialog id="zoom" aria-label="图片大图"><img alt=""><button type="button">关闭大图</button></dialog>
 <script>
 const pages = [...document.querySelectorAll('article')]
+const zoom = document.querySelector('#zoom')
+function enlarge(img){
+  if(!zoom.showModal) return
+  const big=zoom.querySelector('img')
+  big.src=img.src
+  big.alt=img.alt
+  zoom.showModal()
+}
+zoom.addEventListener('click',()=>zoom.close())
+zoom.addEventListener('close',()=>zoom.querySelector('img').removeAttribute('src'))
+const jacket=document.querySelector('.jacket')
+if(jacket) jacket.addEventListener('click',()=>enlarge(jacket.querySelector('img')))
+for(const img of document.querySelectorAll('article .image img')){
+  img.tabIndex=0
+  img.setAttribute('role','button')
+  img.addEventListener('click',()=>enlarge(img))
+  img.addEventListener('keydown',e=>{
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();enlarge(img)}
+  })
+}
 function show() {
+  if(zoom.open)zoom.close()
   const item = document.getElementById(location.hash.slice(1))
   const page = item?.closest('article') || pages[0]
   for (const p of pages) p.hidden = p !== page
