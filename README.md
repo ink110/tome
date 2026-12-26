@@ -4,16 +4,21 @@
 </picture>
 
 <p align="center">
-  <strong><a href="examples/continuous/read.md">读样章</a></strong>&nbsp; · &nbsp;<a href="https://raw.githubusercontent.com/ink110/tome/main/examples/continuous/sample.epub">下载 EPUB</a>&nbsp; · &nbsp;<a href="https://github.com/ink110/tome/raw/refs/heads/main/examples/continuous/reader.zip">离线网页</a>&nbsp; · &nbsp;<a href="#快速开始">安装</a>
+  <strong><a href="examples/continuous/read.md">读样章</a></strong>&nbsp;·&nbsp;
+  <a href="https://raw.githubusercontent.com/ink110/tome/main/examples/continuous/sample.epub">下载样书 EPUB</a>&nbsp;·&nbsp;
+  <a href="https://github.com/ink110/tome/raw/refs/heads/main/examples/continuous/reader.zip">离线网页</a>&nbsp;·&nbsp;
+  <a href="#快速开始">快速开始</a>
 </p>
 
 # Tome
 
-把一组笔记、公众号文章或演讲稿交给 Tome，得到一本 **EPUB** 和一份**离线阅读网页**。从第一篇一直读到最后一篇。想核对一句话，原稿、时间戳和配图都在书里。
+**把散落的笔记、公众号文章或演讲稿，一键编成能一口气读完的 EPUB 和离线阅读网页。**
 
-> 用 Tome 把这三场分享编成一本书。按分享顺序读，图片跟着内容走。把原稿也放进去，方便我回来查。
+解决收藏夹吃灰、跨篇阅读断层、找不到原话出处的问题：正文默认顺着连读，**原稿、时间戳与配图完整随书保留**，随时跳转核对。
 
-用现成的 Markdown 或 TXT 就能开始。只做本地成书，无需账号、模型 API 或 Pandoc。
+`本地成书` · `无需账号 / API / Pandoc` · `Python 3.9+` · `含 8 个 Claude Code 技能`
+
+> 直接对助手说：“用 Tome 把这三场分享编成一本书。按顺序读，图片跟着内容走，原稿也放进去方便回查。”
 
 ## 读到哪儿，就从哪儿看原文
 
