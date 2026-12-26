@@ -19,6 +19,7 @@ node_modules/
 # 构建产物与运行中间文件
 *.epub
 !/examples/mini-demo/study/sample.epub
+!/examples/wechat-demo/sample.epub
 *.tmp
 _distill-plan.json
 _distill-results.json

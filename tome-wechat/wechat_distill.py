@@ -16,7 +16,7 @@ wechat_distill.py — 给微信公众号笔记生成「阅读卡片」
 模型档位见 ~/.config/tome/config.json（claude / openai / ollama）。
 退出码：0 全成功 / 1 没有笔记 / 2 模型不可用 / 3 部分失败 / 4 全失败 / 5 需要 Claude 处理 / 130 Ctrl-C
 """
-import sys, os, re, json, time, glob, shutil, argparse, difflib
+import sys, os, re, json, time, glob, argparse, difflib
 from datetime import datetime
 from pathlib import Path
 
@@ -30,17 +30,8 @@ import tome_common as tc  # noqa: E402
 sys.path.insert(0, str(_HERE.parent))
 import wechat_store as store
 import wechat_cards as cards
+import wechat_guide as guide
 import uuid
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_MODEL = None
-
-
-def note_ref(text, label=None):
-    """笔记之间的引用：Obsidian 用双链，普通文件夹用纯文本。"""
-    if tc.is_obsidian():
-        return f"[[{text}|{label}]]" if label else f"[[{text}]]"
-    return label or text
 
 AI_START = "<!-- wechat-ai:start -->"
 AI_END = "<!-- wechat-ai:end -->"
@@ -223,10 +214,6 @@ def normalize_data(data, meta):
     return out
 
 
-def cell(s):
-    return one_line(s).replace("|", "\\|") or "—"
-
-
 def render_block(meta, data):
     return "\n".join((AI_START, cards.render(meta, data), "", AI_END))
 
@@ -263,8 +250,9 @@ def is_distilled(path):
     return bool(re.search(r"^ai_distilled:\s*true\s*$", head, re.M))
 
 
-def note_meta(path):
-    text = Path(path).read_text(encoding="utf-8")
+def note_meta(path, text=None):
+    if text is None:
+        text = Path(path).read_text(encoding="utf-8")
     fm, after = split_note(text)
     meta = {
         "path": path,
@@ -293,7 +281,7 @@ def prepare(path):
     fm, after = split_note(text)
     if not fm:
         raise ValueError("没有 frontmatter，跳过")
-    meta = note_meta(path)[2]
+    meta = note_meta(path, text)[2]
     head, body = split_existing(after)
     clean = clean_for_model(body)
     readable = re.sub(r"^(?:配图说明|图注)｜.*$", "", clean, flags=re.M).replace("〔媒体待核〕", "")
@@ -477,25 +465,26 @@ def norm_title(t):
 
 def load_for_dedup(note_dir):
     items = []
-    for p in sorted(glob.glob(os.path.join(note_dir, "*.md"))):
-        if os.path.basename(p).startswith("_"):
+    for p in sorted(Path(note_dir).glob("*.md")):
+        if p.name.startswith(("_", ".")):
             continue
         try:
-            fm, after, meta = note_meta(p)
-        except Exception:
-            continue
-        head, body = split_existing(after)
-        text = (meta.get("summary") or "") + "\n" + body[:5000]
-        items.append({
-            "path": p, "stem": meta["stem"], "title": meta["title"],
-            "published": meta["published"], "topic_key": meta["topic_key"],
-            "summary": meta.get("summary") or "", "body": body,
-            "shingles": shingles(text),
-        })
+            if p.is_symlink() or not p.is_file():
+                raise ValueError("跳过非本地文件")
+            raw = p.read_bytes()
+            fm, _, meta = note_meta(str(p), raw.decode("utf8").replace("\r\n", "\n"))
+            body = meta["body"]
+            readable = re.sub(r"^(?:配图说明|图注)｜.*$", "", clean_for_model(body), flags=re.M)
+            items.append({**meta, "revision": store.digest(raw), "url": fm_scalar(fm, "source"),
+                          "readable": bool(re.search(r"\w", readable.replace("〔媒体待核〕", ""))),
+                          "shingles": shingles(body)})
+        except (OSError, ValueError) as exc:
+            items.append(dict(path=str(p), title=p.stem, body="", topic_key="", revision="",
+                              readable=False, shingles=set(), error=f"未读取 · {exc}"))
     return items
 
 
-def candidate_pairs(items, threshold=0.35, cap=40):
+def candidate_pairs(items, threshold=0.35):
     pairs = []
     for i in range(len(items)):
         a = items[i]
@@ -505,10 +494,10 @@ def candidate_pairs(items, threshold=0.35, cap=40):
             sa, sb = a["shingles"], b["shingles"]
             cs = len(sa & sb) / max(1, len(sa | sb))
             same_key = bool(a["topic_key"] and a["topic_key"] == b["topic_key"])
-            if ts >= 0.72 or cs >= threshold or (same_key and cs >= 0.18):
+            if ts >= 0.72 or cs >= threshold or (same_key and cs >= 0.18) or (a["body"] and a["body"] == b["body"]):
                 pairs.append((max(ts, cs), ts, cs, i, j, same_key))
     pairs.sort(reverse=True)
-    return pairs[:cap]
+    return pairs
 
 
 def judge_pair(model, a, b):
@@ -547,108 +536,71 @@ def judge_pair(model, a, b):
     }
 
 
-def write_dedup(note_dir, items, pairs, model):
-    confirmed, series, candidates = [], [], []
-    for score, ts, cs, i, j, same_key in pairs:
+def write_dedup(note_dir, items, pairs, model, cap=40):
+    """Check exact matches across all candidates. Budget only semantic calls."""
+    reports = Path(note_dir).parent / "_meta" / "reports"
+    path = reports / "_dedup.md"
+    exact, suggested, remaining, judged, failed = [], [], [], [], []
+    attempts = 0
+    for score, ts, cs, i, j, same in pairs:
         a, b = items[i], items[j]
-        if len(a["body"]) >= len(b["body"]):
-            keep, drop = a, b
+        entry = f"- {guide.link(a, reports)} 与 {guide.link(b, reports)}"
+        if a["body"] == b["body"] and a["readable"] and b["readable"]:
+            exact.append(entry)
+        elif not model or attempts >= cap or not (a["readable"] and b["readable"]):
+            remaining.append(entry + f"　标题 {ts:.2f} · 正文节选 {cs:.2f}")
         else:
-            keep, drop = b, a
-        try:
-            verdict = judge_pair(model, a, b)
-        except Exception as exc:
-            verdict = {"relation": "related", "duplicate": False,
-                       "confidence": 0, "reason": f"判断失败：{exc}"}
-        row = {
-            "keep": keep, "drop": drop, "score": score, "title_sim": ts,
-            "content_sim": cs, "same_key": same_key, **verdict,
-        }
-        if verdict["relation"] == "duplicate" and verdict["confidence"] >= 0.7:
-            confirmed.append(row)
-        elif verdict["relation"] == "series":
-            series.append(row)
-        else:
-            candidates.append(row)
+            attempts += 1
+            try:
+                result = judge_pair(model, a, b)
+            except Exception as exc:
+                failed.append(entry + f"　{one_line(exc, 120)}")
+                continue
+            rel = result["relation"]
+            label = {"duplicate": "疑似重复", "series": "同系列", "related": "主题相关",
+                     "different": "内容不同"}[rel]
+            target = suggested if rel == "duplicate" and result["confidence"] >= 0.7 else judged
+            target.append(entry + f"　{label} · {result['reason']}")
+    pending = len(remaining) + len(failed)
+    lines = ["# 去重核对", "", f"{len(items)} 篇 · 候选 {len(pairs)} 对 · 正文相同 {len(exact)} 对 · "
+             f"模型已判断 {attempts-len(failed)} 对 · 待核 {pending} 对", "",
+             (f"本次模型最多核对 {cap} 对。按节选判断的结果仅作线索。" if model else
+              "本次只在本地核对正文和相似度，未做模型语义判断。"),
+             "正文相同才列入导读的可略读区。候选之外仍可能存在同义改写。原文件均保留。", ""]
+    for title, group in (("正文相同", exact), ("模型建议复核", suggested), ("其他判断", judged),
+                         ("判断失败", failed), ("尚待核对", remaining)):
+        if group:
+            lines += [f"## {title}", ""] + group + [""]
+    store.atomic(path, "\n".join(lines) + "\n")
+    print(f"[去重] {lines[2]} → {path}")
+    return path
 
-    # 把逐对重复合并成簇，避免同一组文章在报告里重复出现多次
-    clusters = []
-    if confirmed:
-        parent, members = {}, {}
 
-        def find(x):
-            parent.setdefault(x, x)
-            while parent[x] != x:
-                parent[x] = parent[parent[x]]
-                x = parent[x]
-            return x
+def offline_guide(note_dir, dedup=False, output=None):
+    items = load_for_dedup(note_dir)
+    path, groups = guide.guide(note_dir, items)
+    print(f"[专题导读] {len(groups)} 个问题 → {path}")
+    if dedup:
+        write_dedup(note_dir, items, candidate_pairs(items), None)
+    update_index(Path(note_dir).parent, note_dir)
+    if output:
+        guide.export_study(note_dir, groups, output)
 
-        def union(a, b):
-            ra, rb = find(a), find(b)
-            if ra != rb:
-                parent[rb] = ra
 
-        for r in confirmed:
-            union(r["keep"]["stem"], r["drop"]["stem"])
-            members[r["keep"]["stem"]] = r["keep"]
-            members[r["drop"]["stem"]] = r["drop"]
-        grouped = {}
-        for stem, item in members.items():
-            grouped.setdefault(find(stem), []).append(item)
-        for group in grouped.values():
-            group.sort(key=lambda x: len(x["body"]), reverse=True)
-            clusters.append(group)
-        clusters.sort(key=len, reverse=True)
+REPORTS = (("_reading-guide", "专题导读"), ("_ai-report", "卡片统计"), ("_dedup", "去重核对"))
 
-    now = datetime.now().strftime("%Y-%m-%d %H:%M")
-    lines = ["# AI 去重报告", "",
-             f"> 模型：{model} · 生成：{now}",
-             f"> 检查 {len(items)} 篇；候选 {len(pairs)} 对；"
-             f"确认重复 {len(confirmed)} 对；同主题系列 {len(series)} 对。",
-             f"> 重复簇 {len(clusters)} 组，涉及 {sum(len(g) for g in clusters)} 篇。",
-             "> 规则：每组建议保留正文最长的一篇；**只标记，不删除任何文件**。", ""]
-    if clusters:
-        lines += ["## 重复簇（建议每组只保留 1 篇）", "",
-                  "| 建议保留 | 同组笔记 | 篇数 |", "| --- | --- | ---: |"]
-        for group in clusters:
-            keep = group[0]
-            others = "<br>".join(note_ref(x["stem"]) for x in group[1:]) or "—"
-            lines.append(f"| {note_ref(keep['stem'])} | {others} | {len(group)} |")
-        lines += ["", "## 确认重复（逐对证据）", "",
-                  "| 保留 | 疑似重复 | 相似度 | 模型理由 |", "| --- | --- | ---: | --- |"]
-        for r in confirmed:
-            lines.append(f"| {note_ref(r['keep']['stem'])} | {note_ref(r['drop']['stem'])} | "
-                         f"{r['score']:.2f} | {cell(r['reason'])} |")
-    else:
-        lines.append("## 确认重复\n\n未发现内容高度重复的文章。")
 
-    if series:
-        lines += ["", "## 同主题系列（不视为重复）", "",
-                  "| 较早/更长 | 同系列另一篇 | 相似度 | 模型理由 |",
-                  "| --- | --- | ---: | --- |"]
-        for r in series:
-            lines.append(f"| {note_ref(r['keep']['stem'])} | {note_ref(r['drop']['stem'])} | "
-                         f"{r['score']:.2f} | {cell(r['reason'])} |")
-
-    if candidates:
-        lines += ["", "## 主题相关但内容不同", "",
-                  "| A | B | 相似度 | 模型理由 |", "| --- | --- | ---: | --- |"]
-        for r in candidates:
-            lines.append(f"| {note_ref(r['keep']['stem'])} | {note_ref(r['drop']['stem'])} | "
-                         f"{r['score']:.2f} | {cell(r['reason'])} |")
-
-    reports_dir = os.path.join(os.path.dirname(note_dir), "_meta", "reports")
-    os.makedirs(reports_dir, exist_ok=True)
-    path = os.path.join(reports_dir, "_dedup.md")
-    atomic_write(path, "\n".join(lines).rstrip() + "\n")
-    return path, confirmed, candidates
+def links(project, index=False, exclude=None):
+    base = "_meta/reports/" if index else ""
+    return [f"- [{label}]({base}{stem}.md)" for stem, label in REPORTS
+            if stem != exclude and (Path(project) / "_meta" / "reports" / (stem + ".md")).is_file()]
 
 
 # ---------------------------------------------------------------- 报告 / 索引
 def write_report(note_dir, model, stats):
     items = []
     for p in sorted(glob.glob(os.path.join(note_dir, "*.md"))):
-        if os.path.basename(p).startswith("_"):
+        if Path(p).is_symlink() or os.path.basename(p).startswith("_"):
             continue
         try:
             _, _, meta = note_meta(p)
@@ -669,7 +621,7 @@ def write_report(note_dir, model, stats):
     lines += ["", "## 高频标签 Top 20", "", "| 标签 | 篇数 |", "| --- | ---: |"]
     for k, v in tags.most_common(20):
         lines.append(f"| {k} | {v} |")
-    lines += ["", "## 去重", "", f"见 {note_ref('_meta/reports/_dedup', '_dedup')}。只标记、不删除。", ""]
+    lines += [""] + links(Path(note_dir).parent, exclude="_ai-report") + [""]
     reports_dir = os.path.join(os.path.dirname(note_dir), "_meta", "reports")
     os.makedirs(reports_dir, exist_ok=True)
     path = os.path.join(reports_dir, "_ai-report.md")
@@ -679,14 +631,8 @@ def write_report(note_dir, model, stats):
 
 def update_index(topic_dir, note_dir):
     idx = os.path.join(topic_dir, "index.md")
-    block = "\n".join([
-        REPORT_START,
-        "## AI 提炼",
-        "",
-        f"- 阅读卡片与标签统计：{note_ref('_meta/reports/_ai-report', '_ai-report')}",
-        f"- 去重报告：{note_ref('_meta/reports/_dedup', '_dedup')}",
-        REPORT_END,
-    ])
+    block = "\n".join([REPORT_START, "## 阅读与核对", "",
+                       *links(topic_dir, index=True), REPORT_END])
     text = Path(idx).read_text(encoding="utf-8") if os.path.exists(idx) else \
         f"# {os.path.basename(topic_dir)}\n"
     pat = re.compile(re.escape(REPORT_START) + r".*?" + re.escape(REPORT_END), re.S)
@@ -714,7 +660,12 @@ def main():
     ap.add_argument("--apply", metavar="RESULTS",
                     help="把 Claude 写好的结果 JSON 回写到笔记")
     ap.add_argument("--restore", help="恢复一次笔记备份，指定备份目录")
+    ap.add_argument("--guide", action="store_true", help="从当前阅读卡片生成本地专题导读")
+    ap.add_argument("--study-out", help="校验并写入学习版方案，会先生成导读")
     args = ap.parse_args()
+    if sum(bool(x) for x in (args.plan, args.apply, args.restore, args.guide or args.study_out,
+                             args.dedup_only)) > 1:
+        ap.error("请分开执行导出、回写、恢复、导读、去重")
 
     if args.dir:
         note_dir = args.dir
@@ -738,6 +689,7 @@ def main():
             print(f"[未回写] {exc}", file=sys.stderr)
             return 3
         if stats["ok"]:
+            offline_guide(note_dir, dedup=not args.no_dedup)
             write_report(note_dir, "claude", {**stats, "skipped": 0})
             update_index(topic_dir, note_dir)
         print(f"[回写] 成功 {stats['ok']}，失败 {stats['failed']}")
@@ -746,12 +698,20 @@ def main():
         return 0 if not stats["failed"] else 3
 
     paths = [p for p in sorted(glob.glob(os.path.join(note_dir, "*.md")))
-             if not os.path.basename(p).startswith("_")]
+             if not Path(p).is_symlink() and not os.path.basename(p).startswith("_")]
     if not paths:
         print(f"[错误] 没有笔记：{note_dir}", file=sys.stderr)
         return 1
 
-    if tc.provider() == "claude":
+    if args.guide or args.study_out or (args.dedup_only and tc.provider() == "claude"):
+        try:
+            offline_guide(note_dir, dedup=args.dedup_only, output=args.study_out)
+            return 0
+        except (OSError, ValueError, ImportError, KeyError, TypeError) as exc:
+            print(f"[未完成] {exc}", file=sys.stderr)
+            return 3
+
+    if tc.provider() == "claude" or args.plan:
         if args.plan:
             tasks, skipped = plan_tasks(note_dir, paths, force=args.force)
             if args.limit is not None:
@@ -812,13 +772,14 @@ def main():
             return 130
 
     dedup_path = None
+    items = load_for_dedup(note_dir)
+    guide_path, _ = guide.guide(note_dir, items)
+    print(f"[专题导读] {guide_path}")
     if not args.no_dedup:
-        items = load_for_dedup(note_dir)
         pairs = candidate_pairs(items)
         print(f"[去重] {len(items)} 篇，候选 {len(pairs)} 对，逐对确认…", flush=True)
         try:
-            dedup_path, confirmed, _ = write_dedup(note_dir, items, pairs, model)
-            print(f"[去重] 确认 {len(confirmed)} 对 → {dedup_path}", flush=True)
+            dedup_path = write_dedup(note_dir, items, pairs, model)
         except KeyboardInterrupt:
             print("\n[中断] 去重未完成。", file=sys.stderr)
             return 130

@@ -24,7 +24,7 @@ PROFILES = {
                   "合集": TOME+" tome-bili/crawl_collection.py",
                   "无字幕转写": "ffmpeg py:faster_whisper py:opencc tome-bili/asr_episode.py"},
     "tome-wechat": {"文章与专辑": TOME+" tome-wechat/wechat_store.py tome-wechat/wechat_article.py",
-                    "提炼": TOME+" tome-wechat/wechat_store.py tome-wechat/wechat_cards.py tome-wechat/wechat_distill.py"},
+                    "提炼": TOME+" tome-wechat/wechat_store.py tome-wechat/wechat_guide.py tome-wechat/wechat_cards.py tome-wechat/wechat_distill.py"},
     "tome-portrait": {"画像": TOME+" tome-portrait/scripts/new_project.py",
                       "核验": "tome-portrait/scripts/check.py",
                       "成书": BOOK+" tome-portrait/scripts/make_book.py tome-book/scripts/build_book.py"},
