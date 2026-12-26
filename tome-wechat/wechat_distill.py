@@ -32,6 +32,9 @@ for _parent in _HERE.parents:
         break
 
 import tome_common as tc  # noqa: E402
+sys.path.insert(0, str(_HERE.parent))
+import wechat_store as store
+import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_MODEL = None
@@ -293,7 +296,7 @@ def render_block(meta, data):
 
     lines += ["", "## 学习记录", ""]
     for label, key in LEARNING_KEYS:
-        val = data["learning"].get(key) or ("无明显争议" if key == "controversy" else "（无）")
+        val = data["learning"].get(key) or ("未评估" if key == "controversy" else "（无）")
         lines += [f"### {label}", "", val, ""]
 
     lines += ["## 标签", ""]
@@ -303,6 +306,7 @@ def render_block(meta, data):
 
 
 def update_fm(fm, data, model):
+    fm = fm.rstrip() + "\n"
     fm = re.sub(r"^ai_(?:distilled|model|summary|topic_key|content_type):.*\n", "", fm, flags=re.M)
     fm = re.sub(r"^ai_tags:\n(?:[ \t]+-.*\n)*", "", fm, flags=re.M)
     add = [
@@ -326,14 +330,15 @@ def compose(fm, block, head, body):
 
 def is_distilled(path):
     try:
-        head = open(path, encoding="utf-8").read(6000)
+        with open(path, encoding="utf-8") as f:
+            head = f.read(6000)
     except Exception:
         return False
     return bool(re.search(r"^ai_distilled:\s*true\s*$", head, re.M))
 
 
 def note_meta(path):
-    text = open(path, encoding="utf-8").read()
+    text = Path(path).read_text(encoding="utf-8")
     fm, after = split_note(text)
     meta = {
         "path": path,
@@ -355,7 +360,10 @@ def note_meta(path):
 
 def prepare(path):
     """读取并清洗一篇笔记，返回可交给模型或 Claude 的任务包。"""
-    text = open(path, encoding="utf-8").read()
+    if Path(path).is_symlink():
+        raise ValueError("不写入符号链接")
+    snapshot = Path(path).read_bytes()
+    text = snapshot.decode("utf8").replace("\r\n", "\n")
     fm, after = split_note(text)
     if not fm:
         raise ValueError("没有 frontmatter，跳过")
@@ -365,18 +373,22 @@ def prepare(path):
     if len(clean) < 250:
         raise ValueError("正文过短（清洗后 <250 字）")
     return {
-        "path": path, "fm": fm, "after": after, "meta": meta,
+        "path": path, "fm": fm, "after": after, "meta": meta, "revision": store.digest(snapshot),
         "head": head, "body": body, "clean": clean,
     }
 
 
 def commit(task, data, model_label):
     """把模型返回的结构化数据写回笔记。"""
+    if (not isinstance(data, dict) or not isinstance(data.get("summary"), str)
+            or not data["summary"].strip() or not isinstance(data.get("key_points"), list)
+            or not any(isinstance(p, str) and p.strip() for p in data["key_points"])):
+        raise ValueError("缺少有效摘要或观点，保留原稿，待重新提炼")
     data = normalize_data(data, task["meta"], task["clean"])
     block = render_block(task["meta"], data)
     new_text = compose(update_fm(task["fm"], data, model_label),
                        block, task["head"], task["body"])
-    atomic_write(task["path"], new_text)
+    store.replace_note(task["path"], new_text, task["revision"])
     return data
 
 
@@ -405,7 +417,7 @@ def plan_tasks(note_dir, paths, force=False):
             skipped.append(path)
             continue
         tasks.append({
-            "path": os.path.abspath(task["path"]),
+            "path": str(Path(task["path"]).resolve()), "revision": task["revision"],
             "title": task["meta"].get("title", ""),
             "author": task["meta"].get("author", ""),
             "url": fm_scalar(task["fm"], "source"),
@@ -421,8 +433,9 @@ USER_TEMPLATE_HINT = (
 
 
 def write_plan(note_dir, tasks, out_path):
+    batch = uuid.uuid4().hex
     payload = {
-        "schema": "tome-distill-plan/v1",
+        "schema": "tome-distill-plan/v2", "batch": batch,
         "note_dir": os.path.abspath(note_dir),
         "prompt_system": SYSTEM_PROMPT,
         "prompt_user_template": USER_TEMPLATE_HINT,
@@ -432,13 +445,37 @@ def write_plan(note_dir, tasks, out_path):
             "data": "与 prompt_system 输出结构一致的对象",
         },
     }
-    atomic_write(out_path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+    if Path(out_path).exists():
+        out_path = str(Path(note_dir) / f"_distill-plan-{batch[:10]}.json")
+    ledger = Path(note_dir).parent / "_meta" / "wechat" / "plans" / (batch + ".json")
+    store.atomic(ledger, json.dumps({item["path"]: item["revision"] for item in tasks}))
+    with open(out_path, "x", encoding="utf8") as out:
+        json.dump(payload, out, ensure_ascii=False, indent=2)
     return out_path
 
 
-def apply_results(results_path, model_label, note_dir=None):
-    payload = json.loads(open(results_path, encoding="utf-8").read())
-    results = payload.get("results") or payload.get("tasks") or []
+def apply_results(results_path, model_label, note_dir):
+    root = Path(note_dir).resolve()
+    results_path = Path(results_path).expanduser()
+    if results_path.parent == Path(".") and (root / results_path).is_file():
+        results_path = root / results_path
+    payload = json.loads(results_path.read_text(encoding="utf8"))
+    if not isinstance(payload, dict) or not re.fullmatch("[a-f0-9]{32}", str(payload.get("batch", ""))):
+        raise ValueError("请在本次 --plan 生成的 v2 任务内填写 results，旧计划需重新核对")
+    ledger = root.parent / "_meta" / "wechat" / "plans" / (payload["batch"] + ".json")
+    allowed = json.loads(ledger.read_text(encoding="utf8"))
+    results = payload.get("results")
+    if not isinstance(results, list) or not results:
+        raise ValueError("没有可回写的 results")
+    seen = set()
+    for item in results:
+        if not isinstance(item, dict) or not isinstance(item.get("path"), str):
+            raise ValueError("每条结果需要原任务 path")
+        file = Path(item["path"])
+        if (file.is_symlink() or file.resolve().parent != root or file.suffix != ".md"
+                or str(file.resolve()) not in allowed or str(file.resolve()) in seen):
+            raise ValueError("路径不属于本批任务或重复，请核对原始清单")
+        seen.add(str(file.resolve()))
     stats = {"ok": 0, "failed": 0}
     failures = []
     for item in results:
@@ -450,6 +487,8 @@ def apply_results(results_path, model_label, note_dir=None):
             continue
         try:
             task = prepare(path)
+            if task["revision"] != allowed[str(Path(path).resolve())]:
+                raise ValueError("原稿版本已变化，旧结果未写入")
             commit(task, data, model_label)
             stats["ok"] += 1
         except Exception as exc:  # noqa: BLE001
@@ -681,7 +720,7 @@ def update_index(topic_dir, note_dir):
         f"- 去重报告：{note_ref('_meta/reports/_dedup', '_dedup')}",
         REPORT_END,
     ])
-    text = open(idx, encoding="utf-8").read() if os.path.exists(idx) else \
+    text = Path(idx).read_text(encoding="utf-8") if os.path.exists(idx) else \
         f"# {os.path.basename(topic_dir)}\n"
     pat = re.compile(re.escape(REPORT_START) + r".*?" + re.escape(REPORT_END), re.S)
     if pat.search(text):
@@ -707,17 +746,30 @@ def main():
                     help="claude 档位：导出待提炼任务到 _distill-plan.json")
     ap.add_argument("--apply", metavar="RESULTS",
                     help="把 Claude 写好的结果 JSON 回写到笔记")
+    ap.add_argument("--restore", help="恢复一次笔记备份，指定备份目录")
     args = ap.parse_args()
 
     if args.dir:
         note_dir = args.dir
     else:
         note_dir = os.path.join(str(tc.project_dir(args.topic)), "00-收集")
+    note_dir = str(Path(note_dir).resolve())
     topic_dir = os.path.dirname(note_dir)
     model = args.model or tc.model_name()
 
+    if args.restore:
+        try:
+            store.restore(args.restore, note_dir)
+            return 0
+        except (KeyError, OSError, ValueError) as exc:
+            print(f"[未恢复] {exc}", file=sys.stderr)
+            return 3
     if args.apply:
-        stats, failures = apply_results(args.apply, "claude")
+        try:
+            stats, failures = apply_results(args.apply, "claude", note_dir)
+        except (KeyError, OSError, ValueError, TypeError) as exc:
+            print(f"[未回写] {exc}", file=sys.stderr)
+            return 3
         if stats["ok"]:
             write_report(note_dir, "claude", {**stats, "skipped": 0})
             update_index(topic_dir, note_dir)
@@ -738,7 +790,7 @@ def main():
             if args.limit is not None:
                 tasks = tasks[:max(0, args.limit)]
             out = os.path.join(note_dir, "_distill-plan.json")
-            write_plan(note_dir, tasks, out)
+            out = write_plan(note_dir, tasks, out)
             print(f"[任务] {len(tasks)} 篇 → {out}")
             print(f"       跳过 {len(skipped)} 篇（已提炼 / 正文过短 / 无 frontmatter）")
             print("       由 Claude 读取每个 task 的 prompt_system + body，"
@@ -766,14 +818,6 @@ def main():
         stats["skipped"] = len(paths) - len(todo)
         if args.limit is not None:
             todo = todo[:max(0, args.limit)]
-        if todo:
-            backup = os.path.join(str(tc.backup_dir()),
-                                  "wechat-distill-" + datetime.now().strftime("%Y%m%d-%H%M%S"))
-            os.makedirs(backup, exist_ok=True)
-            for p in todo:
-                shutil.copy2(p, os.path.join(backup, os.path.basename(p)))
-            print(f"[备份] {len(todo)} 篇 → {backup}", flush=True)
-
         print(f"[提炼] 待处理 {len(todo)} 篇，跳过 {stats['skipped']} 篇，模型 {model}",
               flush=True)
         try:

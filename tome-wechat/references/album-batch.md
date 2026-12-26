@@ -31,7 +31,7 @@ https://mp.weixin.qq.com/mp/appmsgalbum
 
 ## 合并与去重
 
-- 去重键：长链 `mid:idx`，短链 `/s/<token>`。
+- 去重键：长链 `__biz + mid + idx`，短链 `/s/<token>`。
 - 同一篇可属于多个专辑，保留全部 `albums[]` 归属。
 - **主专辑 = 篇数最少的归属**（最具体），例：KOL 10 → 功能解读 20 → 小红书 232。
 - 合并顺序：专辑按篇数升序，各自按 `pos_num` 升序；`--start` / `--limit` 按此顺序切片。
@@ -73,7 +73,7 @@ albums:
 
 ## 批量执行与退出码
 
-- 扫描目标专题 `00-收集/*.md` 的 `source`，按去重键跳过已存在；`--force` 原地覆盖。
+- 扫描目标专题 `00-收集/*.md` 的 `source`，按账号和文章标识跳过完整笔记，重试缺失的图片或同步。`--force` 备份后重建。
 - Eagle 预检一次（`eagle_library_root` + `resolve_or_create_folder`），失败直接 exit 2。
 - 串行逐篇，篇间 `--interval`（默认 1.5s）；单篇失败记入清单继续。
 - 结束后一次性重建索引；打印成功 / 跳过 / 失败 / 媒体统计。

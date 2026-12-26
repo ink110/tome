@@ -64,7 +64,7 @@ python3 ~/.claude/skills/tome-wechat/wechat_article.py \
 
 - `--album-url` 可重复；`--list FILE` 每行一个文章或专辑链接（`#` 注释）。
 - 批量模式 `--topic` **必填**，强制先做内容判断；单篇默认 `素材收集`。
-- 默认按 frontmatter `source` 的 `mid:idx` 跳过已存在，`--force` 才覆盖；中断后重跑自动续。
+- 默认按 frontmatter `source` 的 `__biz + mid + idx` 区分账号。重跑只补缺失媒体、失败同步和未完成文章。`--force` 会重建整篇，先确认要放弃本地改动。
 - 逐篇串行，单篇失败不中断，结束汇总失败清单。
 - 常用参数：`--limit N`（冒烟）、`--start N`、`--only-album <id>`、`--interval 1.5`、`--dry-run`。
 
@@ -110,13 +110,17 @@ python3 ~/.claude/skills/tome-wechat/wechat_distill.py --topic <专题名>
 - 汇总报告写 `_meta/reports/_ai-report.md`，`index.md` 自动增加「AI 提炼」入口。
 - 改笔记前自动备份到 `~/.local/state/tome/backups/`（可用配置 `backups.dir` 改）。
 
-## 批量后处理（自动）
+## 续传与恢复
 
-每批抓取成功结束后自动跑 `post_batch_dedupe.py`：
+同一缓存内按内容和扩展名复用文件。关闭 Eagle 后只存本地。保留项目下的 `_meta/wechat/`，它记录补图状态和提炼任务。旧媒体整理需单独[预览引用](references/post-batch-dedupe.md)，不会自动移动文件。
 
-- **媒体目录**：Obsidian 模式统一在库根 `eagle-cache/`，folder 模式在专题 `assets/`；按内容哈希去重，引用改到保留副本，重复文件移入备份目录（改前自动备份笔记）。
-- **Eagle**（仅启用时）：只统计重复，并尝试打开「查找 > 扫描重复的文件」窗口；**绝不自动合并或删除**。
-- 手动补跑：`python3 ~/.claude/skills/tome-wechat/post_batch_dedupe.py [--dry-run]`；抓取时加 `--no-post-dedupe` 跳过。
+回写前先检查任务编号、专题、文章清单及笔记版本。导出新任务会避开同名文件，按终端实际给出的文件名回写。旧版无编号任务请重新导出，并逐条核对结果。要撤销一次写入，用终端打印的备份目录。
+
+```bash
+python3 ~/.claude/skills/tome-wechat/wechat_distill.py --dir "<原笔记所在目录>" --restore "<备份目录>"
+```
+
+如果笔记后来又修改过，恢复会停止。此时对照备份中的 `before.md` 手动合并。恢复只影响这篇笔记，重新生成专题报告即可更新关联状态。
 
 批量产物（文件名、frontmatter、索引区块）见 [references/album-batch.md](references/album-batch.md)。
 

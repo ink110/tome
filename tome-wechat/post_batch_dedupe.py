@@ -1,25 +1,14 @@
 #!/usr/bin/env python3
-"""批量抓取后的素材去重后处理。
-
-1. 笔记媒体目录（assets/ 或旧的 eagle-cache/）内按内容哈希去重，
-   引用改到保留副本，重复文件移入备份目录（自动执行）。
-2. Eagle：只统计重复（按内容哈希），并可选打开 Eagle 自带的
-   「查找 > 扫描重复的文件」窗口；绝不自动合并/删除。
-
-用法：
-    python3 post_batch_dedupe.py [--dry-run] [--no-eagle] [--no-open-eagle]
-"""
+"""旧媒体只读预览。明确指定 --vault 项目目录 --apply 才更新已核对的链接，不移动源文件。"""
+import re
 import argparse
 import collections
 import glob
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 import sys
-import tarfile
-import time
 from pathlib import Path
 
 _HERE = Path(__file__).resolve()
@@ -29,11 +18,11 @@ for _parent in _HERE.parents:
         break
 
 import tome_common as tc  # noqa: E402
+sys.path.insert(0, str(_HERE.parent))
+import wechat_store as store
 
 MEDIA_DIR_NAMES = {"assets", "eagle-cache"}
-VAULT = str(tc.source_root())
 EAGLE_LIBRARY = tc.eagle_settings().get("library") or ""
-BACKUP_DIR = str(tc.backup_dir() / "wechat-dedupe")
 MIN_SIZE = 1024  # 小于 1KB 的图标类文件不参与，避免误伤
 
 
@@ -77,112 +66,71 @@ def group_duplicates(paths):
     return groups
 
 
-def count_references(md_files):
-    ref = collections.Counter()
-    for f in md_files:
-        try:
-            s = open(f, encoding="utf-8", errors="ignore").read()
-        except OSError:
+def dedupe_obsidian(vault, apply=False):
+    """Only change literal local embed lines resolving to a proven duplicate."""
+    from urllib.parse import unquote, quote
+    root = Path(vault).resolve()
+    if not root.is_dir():
+        raise ValueError("没有找到项目目录")
+    mapping, plan, changes, total = {}, [], [], 0
+    folders = find_cache_dirs(str(root))
+    for folder in folders:
+        media = [p for p in Path(folder).rglob("*") if p.is_file() and not p.is_symlink()
+                 and p.resolve().is_relative_to(root) and p.suffix.lower() in
+                 {".png", ".jpg", ".jpeg", ".gif", ".webp", ".mp4", ".mp3", ".m4a"}]
+        total += len(media)
+        for group in group_duplicates(media):
+            ordered = sorted(group, key=lambda f: (len(f.name), str(f)))
+            for other in ordered[1:]:
+                if store.file_digest(other) == store.file_digest(ordered[0]):
+                    mapping[other] = ordered[0]
+            plan.append([str(p.relative_to(root)) for p in ordered])
+    for path in sorted(root.rglob("*.md")) if mapping else []:
+        parts = path.relative_to(root).parts
+        if (path.is_symlink() or not path.resolve().is_relative_to(root) or
+                any(p in MEDIA_DIR_NAMES or p.startswith((".", "_")) for p in parts)):
             continue
-        for name in _media_names(s):
-            ref[os.path.basename(name)] += 1
-    return ref
-
-
-def _media_names(text):
-    import re
-    names = []
-    for prefix in MEDIA_DIR_NAMES:
-        names += re.findall(rf"!\[\[{prefix}/([^\]|#]+)", text)
-        names += re.findall(rf"\]\({prefix}/([^)\s]+)", text)
-    names += re.findall(r"\[\[([^\]|#]+\.(?:png|jpe?g|gif|webp|mp4|mov|m4a|mp3))\]\]", text)
-    return names
-
-
-def backup_markdown(vault, md_files):
-    os.makedirs(BACKUP_DIR, exist_ok=True)
-    path = os.path.join(BACKUP_DIR, time.strftime("vault_md_%Y%m%d_%H%M%S.tgz"))
-    with tarfile.open(path, "w:gz") as tar:
-        for f in md_files:
-            tar.add(f, arcname=os.path.relpath(f, vault))
-    return path
-
-
-def dedupe_obsidian(vault, apply):
-    cache_dirs = find_cache_dirs(vault)
-    # 只在同一个媒体目录内去重：assets/ 是相对路径，跨项目合并会断链
-    groups = []
-    for cache_dir in cache_dirs:
-        media = []
-        for dp, _, fn in os.walk(cache_dir):
-            media += [os.path.join(dp, f) for f in fn if not f.startswith(".")]
-        groups += group_duplicates(media)
-    md_files = [f for f in glob.glob(os.path.join(vault, "**", "*.md"), recursive=True)
-                if not any(f"/{name}/" in f for name in MEDIA_DIR_NAMES)]
-    ref = count_references(md_files)
-
-    plan = []
-    for g in groups:
-        g = sorted(g, key=lambda p: (-ref[os.path.basename(p)],
-                                     p.count(os.sep),  # 同等引用时优先 vault 根缓存
-                                     len(os.path.basename(p)),
-                                     os.path.basename(p)))
-        plan.append((g[0], g[1:]))
-
-    # 改引用前先备份原始笔记，便于整批回滚。
-    backup = backup_markdown(vault, md_files) if (apply and plan) else None
-
-    # 先把所有引用改到保留副本，再确认无残留，最后才移文件。
-    changed = set()
-    dup_names = {os.path.basename(d) for _, dups in plan for d in dups}
-    for canon, dups in plan:
-        cname = os.path.basename(canon)
-        prefix = os.path.basename(os.path.dirname(canon))
-        for dup in dups:
-            dname = os.path.basename(dup)
-            for f in md_files:
-                s = open(f, encoding="utf-8", errors="ignore").read()
-                orig = s
-                s = s.replace(f"{prefix}/{dname}", f"{prefix}/{cname}")
-                s = s.replace(f"[[{dname}]]", f"[[{cname}]]")
-                s = s.replace(f"[[{dname}|", f"[[{cname}|")
-                if s != orig:
-                    changed.add(f)
-                    if apply:
-                        open(f, "w", encoding="utf-8").write(s)
-
-    still = set()
-    for f in md_files:
-        s = open(f, encoding="utf-8", errors="ignore").read()
-        for n in dup_names:
-            if (f"assets/{n}" in s or f"eagle-cache/{n}" in s
-                    or f"[[{n}]]" in s or f"[[{n}|" in s):
-                still.add(n)
-
-    moved = skipped = 0
-    for _, dups in plan:
-        for dup in dups:
-            if os.path.basename(dup) in still:
-                skipped += 1
+        raw = path.read_bytes()
+        try:
+            lines = raw.decode("utf8").splitlines(keepends=True)
+        except UnicodeError:
+            continue
+        # A generated media ledger must stay aligned with its exact references.
+        if store.state_path(path.parent.parent, path).is_file():
+            continue
+        replacements = []
+        fence = None
+        for i, line in enumerate(lines):
+            if line.lstrip().startswith(("\x60\x60\x60", "~~~")):
+                marker = line.lstrip()[:3]
+                fence = None if fence == marker else (fence or marker)
                 continue
+            if fence:
+                continue
+            match = re.fullmatch(r'!\[[^\]]*\]\(([^()]+)\)', line.rstrip("\r\n"))
+            wiki = re.fullmatch(r'!\[\[([^]|#]+)(?:\|[^]]*)?\]\]', line.rstrip("\r\n"))
+            if not (match or wiki):
+                continue
+            name = (match or wiki)[1]
+            base = path.parent if match else root
+            old = (base / (unquote(name) if match else name)).resolve()
+            if old not in mapping or not old.is_file():
+                continue
+            new = mapping[old]
+            if store.file_digest(old) != store.file_digest(new):
+                raise ValueError("媒体已更改，请重新预览")
+            ref = quote(Path(os.path.relpath(new, base)).as_posix()) if match else new.relative_to(root).as_posix()
+            start, end = (match or wiki).span(1)
+            lines[i] = line[:start] + ref + line[end:]
+            replacements.append([name, ref])
+        if replacements:
+            changes.append({"note": str(path.relative_to(root)), "refs": replacements})
             if apply:
-                trash = shutil.which("trash") or "/usr/bin/trash"
-                if os.path.exists(trash):
-                    subprocess.run([trash, dup], check=False)
-                else:
-                    os.makedirs(BACKUP_DIR, exist_ok=True)
-                    shutil.move(dup, os.path.join(BACKUP_DIR, os.path.basename(dup)))
-            moved += 1
+                store.replace_note(path, "".join(lines), store.digest(raw))
+    return {"files_before": total, "groups": len(plan), "duplicates": len(mapping),
+            "changed_reference_files": len(changes), "plan": plan, "changes": changes,
+            "applied": apply, "moved": 0}
 
-    return {
-        "cache_dirs": [os.path.relpath(d, vault) for d in cache_dirs],
-        "files_before": len(media),
-        "groups": len(plan),
-        "duplicates": moved,
-        "skipped_still_referenced": skipped,
-        "changed_reference_files": len(changed),
-        "backup": backup,
-    }
 
 
 def eagle_duplicates(library):
@@ -273,20 +221,23 @@ def open_eagle_scan():
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--apply", action="store_true", help="更新指定项目内核对过的引用，不移除媒体")
     ap.add_argument("--dry-run", action="store_true", help="只统计，不改文件、不移文件")
     ap.add_argument("--no-eagle", action="store_true", help="跳过 Eagle 统计")
     ap.add_argument("--no-open-eagle", action="store_true", help="不自动打开 Eagle 扫描窗口")
-    ap.add_argument("--vault", default=VAULT, help="扫描哪个根目录下的媒体目录")
+    ap.add_argument("--vault", required=True, help="仅检查此目录下的媒体和笔记")
     ap.add_argument("--eagle-library", default=EAGLE_LIBRARY,
                     help="Eagle 素材库路径（配置 media.eagle.library）")
     args = ap.parse_args()
 
-    result = {"obsidian": dedupe_obsidian(args.vault, apply=not args.dry_run)}
+    if args.apply and args.dry_run:
+        ap.error("--apply 不能与 --dry-run 同用")
+    result = {"obsidian": dedupe_obsidian(args.vault, apply=args.apply)}
     eagle_on = tc.eagle_enabled()
     if not args.no_eagle and eagle_on and args.eagle_library and os.path.isdir(args.eagle_library):
         result["eagle"] = eagle_duplicates(args.eagle_library)
         e = result["eagle"]
-        if not args.dry_run and not args.no_open_eagle and (
+        if args.apply and not args.no_open_eagle and (
                 e["duplicate_groups"] or e["suspect_groups"]):
             ok, err = open_eagle_scan()
             result["eagle"]["scan_window_opened"] = ok
@@ -297,8 +248,8 @@ def main():
 
     o, e = result["obsidian"], result.get("eagle")
     print(f"\n媒体目录：{o['files_before']} 个文件，{o['groups']} 组重复，"
-          f"移走 {o['duplicates']} 个，改写 {o['changed_reference_files']} 篇笔记"
-          + ("（dry-run 未执行）" if args.dry_run else ""))
+          f"涉及 {o['changed_reference_files']} 篇笔记，未移动媒体"
+          + ("（已更新引用）" if args.apply else "（仅预览）"))
     if e:
         print(f"Eagle：{e['items']} 个素材，{e['duplicate_groups']} 组完全重复"
               f"（多余 {e['extra_items']} 个，约 {e['reclaim_mb']}MB），"

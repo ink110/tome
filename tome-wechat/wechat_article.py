@@ -25,6 +25,8 @@ for _parent in _HERE.parents:
         break
 
 import tome_common as tc  # noqa: E402
+sys.path.insert(0, str(_HERE.parent))
+import wechat_store as store
 
 DEFAULT_TOPIC = "素材收集"
 
@@ -660,12 +662,15 @@ def normalize_article_url(url):
     return re.sub(r"^http://", "https://", u, count=1)
 
 
-def article_key(url):
-    """稳定去重键：长链用 mid:idx，短链用 /s/xxx。"""
+def article_key(url, biz=""):
+    """账号内按消息和篇号归并。缺账号时保留完整链接，避免跨账号漏文。"""
     u = urllib.parse.urlsplit(html_mod.unescape(url or ""))
     q = urllib.parse.parse_qs(u.query)
     if q.get("mid") and q.get("idx"):
-        return f"{q['mid'][0]}:{q['idx'][0]}"
+        owner = (q.get("__biz") or [biz])[0]
+        if owner:
+            return f"{owner}:{q['mid'][0]}:{q['idx'][0]}"
+        return normalize_article_url(url)
     m = re.match(r"^/s/([A-Za-z0-9_-]+)$", u.path)
     if m:
         return "s:" + m.group(1)
@@ -741,7 +746,8 @@ def enumerate_album(album_url, max_pages=ALBUM_MAX_PAGES):
             idx = str(a.get("itemidx") or "1")
             if not mid:
                 continue
-            key = f"{mid}:{idx}"
+            link = normalize_article_url(a.get("url") or "")
+            key = article_key(link, biz) if link else f"{biz}:{mid}:{idx}"
             if key in seen:
                 continue
             seen.add(key)
@@ -904,7 +910,7 @@ def scan_topic_notes(topic_dir):
             continue
         path = os.path.join(collect, fn)
         try:
-            text = open(path, encoding="utf-8").read()
+            text = Path(path).read_text(encoding="utf-8")
         except Exception:
             continue
         m = re.match(r"^---\s*\n(.*?)\n---\s*\n", text, re.S)
@@ -968,7 +974,7 @@ def write_album_index(topic_dir, specs, articles):
     )
 
     if os.path.exists(idx_path):
-        text = open(idx_path, encoding="utf-8").read()
+        text = Path(idx_path).read_text(encoding="utf-8")
         if re.search(r"^> 去重后 .*$", text, re.M):
             text = re.sub(r"^> 去重后 .*$", summary, text, count=1, flags=re.M)
         elif "## 收集的笔记（00-收集/）" in text:
@@ -1014,11 +1020,73 @@ EMPTY_BODY_MESSAGE = (
 )
 
 
+def render_stored(item):
+    if item["kind"] == "iframe" or item.get("downloaded"):
+        return render_media_item(item, item.get("ref", "")).strip()
+    return f"> ⚠️ 下载失败：[{item['url']}]({item['url']})"
+
+
+def uploader(folder_id, stem):
+    if not tc.eagle_enabled():
+        return None
+    return lambda file: eagle_add_from_path(str(file), stem, folder_id)
+
+
+def retry_existing(note, folder_id, reuse):
+    """Repair only previously generated references, without replacing a user's article."""
+    path = Path(note["path"])
+    project = path.parent.parent
+    state = store.state_path(project, path)
+    before = path.read_bytes()
+    text = before.decode("utf8")
+    if state.is_file():
+        record = json.loads(state.read_text(encoding="utf8"))
+        if record["note"] != path.name or record["source"] != note["source"]:
+            raise ValueError("媒体记录与笔记来源不一致，请核对")
+        items = record["media"]
+    else:
+        # Older notebooks recorded download errors directly in the body.
+        items = []
+        for m in re.finditer(r"(?m)^> ⚠️ 下载失败：\[(.+?)\]\(\1\)$", text):
+            items.append({"url": m[1], "kind": "media", "ext": ext_from_url(m[1]) or "jpg",
+                          "rendered": m[0], "downloaded": False})
+        if not items:
+            return None
+    pending = []
+    for it in items:
+        if it["kind"] == "iframe":
+            continue
+        file = it.get("file", "")
+        if file and Path(file).name != file:
+            raise ValueError("媒体记录中的文件名无效")
+        target = tc.media_dir(project) / file
+        if (not it.get("downloaded") or not target.is_file() or target.is_symlink()
+                or store.file_digest(target) != it.get("checksum")
+                or (tc.eagle_enabled() and it.get("sync_error"))):
+            pending.append(it)
+    if not pending:
+        return None
+    for it in pending:
+        old = it["rendered"]
+        if not old or old not in text:
+            raise ValueError("原引用已编辑，保留笔记，请核对缺图")
+        store.media_job(it, project, download, uploader(folder_id, path.stem), reuse)
+        if it.get("downloaded"):
+            new = render_stored(it)
+            text = text.replace(old, new)
+            it["rendered"] = new
+    store.replace_note(path, text, store.digest(before))
+    store.remember(project, path, note["source"], items)
+    return {"title": note["title"], "note_path": str(path), **store.media_stats(pending)}
+
+
+
 def process_article(url, *, topic, eagle_folder=None,
                     dry_run=False, verbose=True, folder_id=None,
                     albums=None, note_path=None, stem_override=None,
-                    note_name_max=0, manage_index=True):
+                    note_name_max=0, manage_index=True, reuse=True):
     """抓一篇 → 下载媒体 → 写笔记。成功返回 dict，失败抛 WechatError。"""
+    prior = store.file_digest(note_path) if note_path else None
     log = print if verbose else (lambda *a, **k: None)
 
     log("[1/6] 抓取文章…")
@@ -1075,60 +1143,18 @@ def process_article(url, *, topic, eagle_folder=None,
         raise EmptyBodyError(EMPTY_BODY_MESSAGE)
 
     project = Path(tc.project_dir(topic))
-    media_root = tc.media_dir(project)
-    media_prefix = tc.media_link_prefix(project)
-    eagle_on = tc.eagle_enabled()
-    eagle_folder = eagle_folder or tc.eagle_settings().get("folder") or "tome素材"
-
-    stem = stem_override or safe_name(title, LINK_ILLEGAL)[:80]
-    if not media.items:
-        log("[跳过] 无媒体，直接写纯文字笔记。")
-    else:
-        if eagle_on and folder_id is None:
-            log("[3/6] 检查 Eagle…")
-            eagle_library_root()
-            folder_id = resolve_or_create_folder(eagle_folder)
-            log(f"    Eagle 文件夹: {eagle_folder} (id={folder_id})")
-        log(f"[4/6] 下载媒体到 {media_prefix}/" + (" 并上传 Eagle…" if eagle_on else "…"))
-        os.makedirs(media_root, exist_ok=True)
-        for i, it in enumerate(media.items):
-            if it["kind"] == "iframe":
-                it["item_id"] = None
-                log(f"    [{i}] iframe 占位跳过: {it['url'][:60]}")
-                continue
-            src = it["url"]
-            if it["kind"] == "video" and src.startswith("wxv_"):
-                src = vid_map.get(src)
-                if not src:
-                    it["item_id"] = None
-                    log(f"    [{i}] ✗ 视频 mp4 未解析到（vid={it['url']}）")
-                    continue
-                it["url"] = src
-            cache_rel = f"{media_prefix}/{stem}-{i}.{it['ext']}"
-            cache_abs = media_root / f"{stem}-{i}.{it['ext']}"
-            try:
-                download(src, str(cache_abs))
-                it["downloaded"] = True
-                if eagle_on:
-                    it["item_id"] = eagle_add_from_path(
-                        str(cache_abs), f"{stem}-{i}", folder_id)
-                log(f"    [{i}] ✓ {it['kind']} {os.path.getsize(cache_abs)}B")
-            except Exception as exc:
-                it["item_id"] = None
-                log(f"    [{i}] ✗ 失败（{exc}），保留原链接")
-
-    log("[5/6] 组装笔记…")
+    stem = stem_override or safe_name(title, LINK_ILLEGAL)[:60]
+    if media.items and tc.eagle_enabled() and folder_id is None:
+        eagle_library_root()
+        folder_id = resolve_or_create_folder(eagle_folder or tc.eagle_settings()["folder"])
     for i, it in enumerate(media.items):
-        if it["kind"] == "iframe":
-            rendered = render_media_item(it, "")
-        elif it.get("downloaded"):
-            rendered = render_media_item(it, f"{media_prefix}/{stem}-{i}.{it['ext']}")
-        else:
-            rendered = f"> ⚠️ 下载失败：[{it['url']}]({it['url']})"
-        body = body.replace(f"{{{{WEIXIN_MEDIA_{i}}}}}", rendered)
-    body = re.sub(r"\{\{WEIXIN_MEDIA_(\d+)\}\}",
-                  lambda m: media.items[int(m.group(1))]["url"], body)
+        if it["kind"] == "video" and it["url"].startswith("wxv_"):
+            it["url"] = vid_map.get(it["url"]) or it["url"]
+        store.media_job(it, project, download, uploader(folder_id, f"{stem}-{i}"), reuse)
+        it["rendered"] = render_stored(it)
+        body = body.replace(media.token(i), "\n\n" + it["rendered"] + "\n\n")
     body = re.sub(r"\n{3,}", "\n\n", body).strip()
+    result.update(store.media_stats(media.items))
 
     note = build_note(title, author, publish, desc, url, body, albums=albums)
 
@@ -1150,23 +1176,18 @@ def process_article(url, *, topic, eagle_folder=None,
             n += 1
 
     log("[6/6] 写笔记 + 更新 index…" if manage_index and albums is None else "[6/6] 写笔记…")
-    with open(note_path, "w", encoding="utf-8") as f:
-        f.write(note)
+    if prior:
+        store.replace_note(note_path, note, prior)
+    else:
+        with open(note_path, "x", encoding="utf-8") as f:
+            f.write(note)
+    store.remember(project, note_path, url, media.items)
 
     idx_path = None
     if manage_index and albums is None:
         idx_path = update_index(topic_dir, title, publish, url)
 
-    iframe_count = sum(1 for it in media.items if it["kind"] == "iframe")
-    real_items = [it for it in media.items if it["kind"] != "iframe"]
-    result.update({
-        "media_total": len(real_items),
-        "media_ok": sum(1 for it in real_items if it.get("downloaded")),
-        "media_failed": sum(1 for it in real_items if not it.get("downloaded")),
-        "iframe_count": iframe_count,
-        "note_path": note_path,
-        "index_path": idx_path,
-    })
+    result.update(note_path=note_path, index_path=idx_path)
     return result
 
 
@@ -1188,10 +1209,8 @@ def run_single(args):
     print("\n完成 ✓")
     print(f"  笔记: {res['note_path']}")
     print(f"  索引: {res['index_path']}")
-    dest = "入 Eagle" if tc.eagle_enabled() else "存入本地素材库"
-    print(f"  媒体: {res['media_ok']} 个{dest}"
-          f"（{res['iframe_count']} 个 iframe 占位，{res['media_failed']} 个失败）")
-    return 0
+    print(f"  本地媒体 {res['media_ok']}/{res['media_total']} · Eagle 成功 {res['eagle_ok']}，失败 {res['eagle_failed']}")
+    return 3 if res["media_failed"] or res["eagle_failed"] else 0
 
 
 # ---------------------------------------------------------------- 批量
@@ -1282,25 +1301,6 @@ def _build_stem_map(articles, reserved=None):
     return out
 
 
-def _run_post_dedupe():
-    """批量结束后的固定后处理：Obsidian 自动去重 + Eagle 重复提醒。"""
-    script = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                          "post_batch_dedupe.py")
-    print("\n[后处理] 媒体去重 + Eagle 重复检查…")
-    try:
-        r = subprocess.run([sys.executable, script], capture_output=True,
-                           text=True, timeout=600)
-        lines = [l.strip() for l in (r.stdout or "").strip().splitlines()
-                 if l.strip().startswith(("媒体目录：", "Eagle：", "请用"))]
-        for line in lines:
-            print("       " + line)
-        if r.returncode != 0:
-            print(f"       [警告] 后处理退出码 {r.returncode}：{(r.stderr or '')[:200]}",
-                  file=sys.stderr)
-    except Exception as exc:  # 后处理失败不影响抓取结果
-        print(f"       [跳过] {exc}", file=sys.stderr)
-
-
 def run_batch(args):
     specs, list_articles, errors = _load_specs(
         args, quiet=args.list_only or args.dry_run)
@@ -1371,7 +1371,7 @@ def run_batch(args):
 
     eagle_folder = args.eagle_folder or tc.eagle_settings().get("folder") or "tome素材"
     folder_id = None
-    if todo:
+    if tc.eagle_enabled() and articles:
         try:
             eagle_library_root()
             folder_id = resolve_or_create_folder(eagle_folder)
@@ -1383,6 +1383,23 @@ def run_batch(args):
     stems = _build_stem_map(todo, reserved={n["stem"] for n in existing.values()})
     failures, ok_count, media_ok, media_failed = [], 0, 0, 0
 
+    eagle_ok = eagle_failed = repaired = 0
+    if not args.force:
+        for art in articles:
+            if art["key"] not in existing:
+                continue
+            try:
+                retry = retry_existing(existing[art["key"]], folder_id, not args.no_post_dedupe)
+                if retry:
+                    skipped -= 1
+                    repaired += 1
+                    media_ok += retry["media_ok"]
+                    media_failed += retry["media_failed"]
+                    eagle_ok += retry["eagle_ok"]
+                    eagle_failed += retry["eagle_failed"]
+                    print(f"[补齐] {retry['title']} · 本地 {retry['media_ok']}/{retry['media_total']}")
+            except (OSError, KeyError, TypeError, ValueError) as exc:
+                failures.append({"title": art["title"], "url": art["url"], "error": str(exc)})
     try:
         for n, a in enumerate(todo, 1):
             force_note = existing.get(a["key"]) if args.force else None
@@ -1393,11 +1410,13 @@ def run_batch(args):
                     albums=a.get("memberships") or None,
                     note_path=force_note["path"] if force_note else None,
                     stem_override=stems.get(a["key"]),
-                    note_name_max=60, manage_index=False,
+                    note_name_max=60, manage_index=False, reuse=not args.no_post_dedupe,
                 )
                 ok_count += 1
                 media_ok += res["media_ok"]
                 media_failed += res["media_failed"]
+                eagle_ok += res["eagle_ok"]
+                eagle_failed += res["eagle_failed"]
                 print(f"[{n}/{len(todo)}] #{a.get('album_order') or '-'} 完成：{res['title']} "
                       f"（媒体 {res['media_ok']}/{res['media_total']}）")
             except KeyboardInterrupt:
@@ -1421,18 +1440,15 @@ def run_batch(args):
 
     print(f"\n[总结] 专辑 {len(specs)} 个，去重 {len(articles)} 篇；"
           f"成功 {ok_count}，跳过 {skipped}，失败 {len(failures)}")
-    print(f"       媒体：入 Eagle {media_ok}，失败 {media_failed}")
+    print(f"       复查 {repaired} 篇 · 本地媒体成功 {media_ok}，待补 {media_failed} · Eagle 成功 {eagle_ok}，待同步 {eagle_failed}")
     if idx_path:
         print(f"       索引: {idx_path}")
     for f in failures:
         print(f"       ✗ {f['title']} — {f['error']}\n         {f['url']}", file=sys.stderr)
 
-    if ok_count and not args.no_post_dedupe:
-        _run_post_dedupe()
-
     if failures:
         return 3 if (ok_count > 0 or skipped > 0 or idx_path) else 4
-    if media_failed or errors:
+    if media_failed or eagle_failed or errors:
         return 3
     return 0
 
@@ -1469,7 +1485,7 @@ def build_parser(argv=None):
                     help="发现专辑时抽样文章数，0=全量（默认 30）")
     ap.add_argument("--verbose", action="store_true", help="批量时打印每篇详细日志")
     ap.add_argument("--no-post-dedupe", action="store_true",
-                    help="批量结束后不执行素材去重后处理")
+                    help="本次下载不复用同内容缓存，默认也不扫描其他专题")
     args = ap.parse_args(argv)
 
     if args.json:
