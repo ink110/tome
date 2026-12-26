@@ -149,3 +149,8 @@ def media_stats(items):
             "iframe_count": len(items) - len(real),
             "eagle_ok": sum(bool(i.get("item_id")) for i in real),
             "eagle_failed": sum(bool(i.get("sync_error")) for i in real)}
+
+
+def card_path(note):
+    note = Path(note).resolve()
+    return note.parent.parent / "_meta" / "wechat" / "cards" / (digest(str(note.relative_to(note.parent.parent)).encode("utf8")) + ".json")

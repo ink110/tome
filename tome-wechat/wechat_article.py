@@ -397,6 +397,44 @@ def classify_src(attrs, default_ext):
     return src, (ext_from_url(src) or default_ext)
 
 
+def image_md(node, media, item):
+    token = media.token(media.add(*item))
+    alt = collapse(node.attrs.get("alt") or node.attrs.get("title") or "").strip()
+    return token + ("\n\n配图说明｜" + alt + "\n\n" if alt and alt not in ("图片", "图") else "")
+
+
+def table_md(node, media):
+    rows, captions = [], []
+
+    def visit(parent):
+        for row in parent.children:
+            if isinstance(row, str):
+                continue
+            if row.tag == "caption":
+                captions.append(inline_md(row, media).strip())
+            elif row.tag == "tr":
+                cells = [x for x in row.children if not isinstance(x, str) and x.tag in ("th", "td")]
+                if cells:
+                    rows.append([inline_md(x, media).replace("\n", " ").strip().replace("|", r"\|")
+                                 for x in cells])
+                    if any(x.attrs.get(k, "1") != "1" for x in cells for k in ("colspan", "rowspan")):
+                        captions.append("合并单元格请对照原表核验。")
+            elif row.tag in ("thead", "tbody", "tfoot"):
+                visit(row)
+    visit(node)
+    if not rows:
+        return inline_md(node, media)
+    width = max(len(row) for row in rows)
+    if "合并单元格请对照原表核验。" in captions:
+        # Do not assign merged values to the wrong column.
+        lines = ["- " + " · ".join(row) for row in rows]
+    else:
+        def line(row):
+            return "| " + " | ".join(row + [""] * (width - len(row))) + " |"
+        lines = [line(rows[0]), line(["---"] * width)] + [line(r) for r in rows[1:]]
+    return "\n".join(list(dict.fromkeys(captions)) + lines)
+
+
 def inline_md(node, media):
     parts = []
     for c in node.children:
@@ -419,10 +457,12 @@ def inline_md(node, media):
             href = html_mod.unescape(c.attrs.get("href", "")).strip()
             txt = inline_md(c, media).strip() or collapse(text_content(c))
             parts.append(f"[{txt}]({href})" if href.startswith("http") else txt)
+        elif t == "table":
+            parts.append("\n\n" + table_md(c, media) + "\n\n")
         elif t == "img":
             r = classify_img(c.attrs)
             if r:
-                parts.append(media.token(media.add(*r)))
+                parts.append(image_md(c, media, r))
         elif t == "video":
             r = classify_src(c.attrs, "mp4")
             if r:
@@ -455,7 +495,11 @@ def block_md(node, media, out):
             block_md(c, media, out)
             continue
         t = c.tag.lower()
-        if t == "p":
+        if t == "table":
+            out.append("\n\n" + table_md(c, media) + "\n\n")
+        elif t == "figcaption":
+            out.append("\n\n图注｜" + inline_md(c, media).strip() + "\n\n")
+        elif t == "p":
             txt = inline_md(c, media).strip()
             if txt:
                 out.append("\n\n" + txt + "\n\n")
@@ -486,7 +530,7 @@ def block_md(node, media, out):
         elif t == "img":
             r = classify_img(c.attrs)
             if r:
-                out.append("\n\n" + media.token(media.add(*r)) + "\n\n")
+                out.append("\n\n" + image_md(c, media, r) + "\n\n")
         elif t == "video":
             r = classify_src(c.attrs, "mp4")
             if r:

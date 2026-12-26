@@ -3,12 +3,7 @@
 """
 wechat_distill.py — 给微信公众号笔记生成「阅读卡片」
 
-每篇生成：
-  一句话摘要 / 核心观点速览 / 案例速查表 / 金句摘录 / 学习记录(6类) / 标签
-并插入到正文之前；原文一字不改，放在「## 正文（原文）」下。
-
-同时基于主题键 + 标题/正文相似度找重复候选，再逐对确认，输出 _dedup.md。
-只标记、不删除任何笔记。
+按内容类型组织阅读提示，核验引文，保留正文。
 
 用法：
   python3 wechat_distill.py --topic <专题名>
@@ -34,6 +29,7 @@ for _parent in _HERE.parents:
 import tome_common as tc  # noqa: E402
 sys.path.insert(0, str(_HERE.parent))
 import wechat_store as store
+import wechat_cards as cards
 import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -51,42 +47,10 @@ AI_END = "<!-- wechat-ai:end -->"
 REPORT_START = "<!-- wechat-ai-report:start -->"
 REPORT_END = "<!-- wechat-ai-report:end -->"
 
-CONTENT_TYPES = {"方法", "观点", "案例", "资讯", "政策", "工具"}
-LEARNING_KEYS = [
-    ("核心观点", "core"), ("论证结构", "structure"), ("案例", "cases"),
-    ("表达手法", "expression"), ("争议点", "controversy"), ("思维地图", "map"),
-]
-
-SYSTEM_PROMPT = """你是中文内容编辑，为微信公众号文章制作「阅读卡片」。只依据原文，不编造。只输出一个 JSON 对象，不要 Markdown 代码块。
-
-JSON 结构：
-{
-  "summary": "一句话摘要，30-60字，说清文章解决什么问题/给出什么结论",
-  "key_points": ["3-5条核心观点，每条20-50字"],
-  "cases": [{"name":"案例/品牌/事件","story":"一句话故事，保留起因-过程-结果","point":"支撑的观点","reuse":"可复用场景"}],
-  "quotes": ["3-5条原文金句，必须逐字摘录，不改写"],
-  "learning": {
-    "core": "核心观点，50字内",
-    "structure": "论证结构，如：现象→原因→方法→案例→结论",
-    "cases": "案例如何支撑观点，50字内",
-    "expression": "表达手法，50字内",
-    "controversy": "争议点或局限，50字内；没有写「无明显争议」",
-    "map": "思维导图式一句话：A → B → C"
-  },
-  "tags": ["5-10个中文名词标签，2-8字，不带#"],
-  "topic_key": "文章主题的规范短名，6-15字，用于跨文章去重",
-  "content_type": "方法/观点/案例/资讯/政策/工具 之一"
-}
-
-硬性要求：
-- 原文没有的案例、金句返回空数组，不要补。
-- 金句必须是原文连续片段，不能概括或改写。
-- 标签不要只写大词，要和主题组合，如「平台运营」「爆款笔记」「政策解读」。
-- topic_key 要能概括同一主题的多篇文章；同主题文章应尽量给相同的 topic_key。
-- 所有字段必填。"""
+CONTENT_TYPES = set(cards.LAYOUT)
+SYSTEM_PROMPT = cards.PROMPT
 
 
-# ---------------------------------------------------------------- 基础工具
 def q(s):
     return json.dumps(str(s), ensure_ascii=False)
 
@@ -160,15 +124,19 @@ def split_existing(after):
     return "", after
 
 
-def clean_for_model(body, limit=24000):
-    text = re.sub(r"!\[\[.*?\]\]", "", body)
-    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
+def clean_for_model(body, limit=None):
+    text = re.sub(r"!\[\[.*?\]\]", "〔媒体待核〕", body)
+    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "〔媒体待核〕", text)
     text = re.sub(r"\[Eagle\]\(eagle://[^)]*\)", "", text)
     text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
     text = re.sub(r"^>\s*⚠️.*$", "", text, flags=re.M)
     text = re.sub(r"\n{3,}", "\n\n", text).strip()
-    if len(text) > limit:
-        text = text[:limit - 4000] + "\n\n……（中略）……\n\n" + text[-4000:]
+    if limit is not None and len(text) > limit:
+        marker = "\n\n……（中略）……\n\n"
+        if limit <= len(marker) + 1:
+            return text[:max(0, limit)]
+        tail = (limit - len(marker)) // 2
+        text = text[:limit - len(marker) - tail] + marker + text[-tail:]
     return text
 
 
@@ -215,7 +183,7 @@ def build_user(meta, body):
             f"正文：\n{body}\n")
 
 
-def normalize_data(data, meta, body):
+def normalize_data(data, meta):
     if not isinstance(data, dict):
         data = {}
     out = {}
@@ -236,18 +204,8 @@ def normalize_data(data, meta, body):
             cases.append(item)
     out["cases"] = cases
 
-    body_norm = re.sub(r"\s+", "", body)
-    quotes = []
-    for x in (data.get("quotes") or [])[:6]:
-        x = one_line(x, 200)
-        if x and re.sub(r"\s+", "", x) in body_norm:
-            quotes.append(x)
-    out["quotes"] = quotes[:5]
-
-    learning = data.get("learning") or {}
-    if not isinstance(learning, dict):
-        learning = {}
-    out["learning"] = {k: one_line(learning.get(k), 120) for _, k in LEARNING_KEYS}
+    learning = data.get("learning")
+    out["learning"] = {"controversy": one_line(learning.get("controversy"), 120)} if isinstance(learning, dict) else {}
 
     tags, seen = [], set()
     for t in (data.get("tags") or []):
@@ -270,39 +228,7 @@ def cell(s):
 
 
 def render_block(meta, data):
-    lines = [AI_START, f"# {meta['title']}", "", f"> {data['summary']}", ""]
-    lines += ["## 核心观点速览", ""]
-    if data["key_points"]:
-        lines += [f"- {p}" for p in data["key_points"]]
-    else:
-        lines.append("- （模型未提炼出明确观点）")
-
-    lines += ["", "## 案例速查表", ""]
-    if data["cases"]:
-        lines += ["| 案例 | 一句话故事 | 支撑观点 | 可复用场景 |",
-                  "| --- | --- | --- | --- |"]
-        for c in data["cases"]:
-            lines.append(f"| {cell(c['name'])} | {cell(c['story'])} | "
-                         f"{cell(c['point'])} | {cell(c['reuse'])} |")
-    else:
-        lines.append("（本文无独立案例）")
-
-    lines += ["", "## 金句摘录", ""]
-    if data["quotes"]:
-        for x in data["quotes"]:
-            lines.append(f"> {x}")
-    else:
-        lines.append("（本文无适合逐字摘录的金句）")
-
-    lines += ["", "## 学习记录", ""]
-    for label, key in LEARNING_KEYS:
-        val = data["learning"].get(key) or ("未评估" if key == "controversy" else "（无）")
-        lines += [f"### {label}", "", val, ""]
-
-    lines += ["## 标签", ""]
-    lines.append(" · ".join(data["tags"]) if data["tags"] else "（无）")
-    lines += ["", AI_END]
-    return "\n".join(lines)
+    return "\n".join((AI_START, cards.render(meta, data), "", AI_END))
 
 
 def update_fm(fm, data, model):
@@ -370,11 +296,12 @@ def prepare(path):
     meta = note_meta(path)[2]
     head, body = split_existing(after)
     clean = clean_for_model(body)
-    if len(clean) < 250:
-        raise ValueError("正文过短（清洗后 <250 字）")
+    readable = re.sub(r"^(?:配图说明|图注)｜.*$", "", clean, flags=re.M).replace("〔媒体待核〕", "")
+    if not re.search(r"\w", readable):
+        raise ValueError("待识图，未提炼图中信息" if "![" in body or "图注｜" in body else "没有可读正文")
     return {
         "path": path, "fm": fm, "after": after, "meta": meta, "revision": store.digest(snapshot),
-        "head": head, "body": body, "clean": clean,
+        "head": head, "body": body, "clean": clean, "sections": cards.sections(clean),
     }
 
 
@@ -384,23 +311,60 @@ def commit(task, data, model_label):
             or not data["summary"].strip() or not isinstance(data.get("key_points"), list)
             or not any(isinstance(p, str) and p.strip() for p in data["key_points"])):
         raise ValueError("缺少有效摘要或观点，保留原稿，待重新提炼")
-    data = normalize_data(data, task["meta"], task["clean"])
+    if "<!-- wechat-ai:" in json.dumps(data, ensure_ascii=False) or not all(
+            isinstance(x, str) for x in data["key_points"]):
+        raise ValueError("卡片含保留标记或观点格式不正确")
+    extra = cards.extras(data, task["body"], task["clean"], len(task["sections"]), one_line)
+    data = normalize_data(data, task["meta"])
+    data.update(extra)
     block = render_block(task["meta"], data)
     new_text = compose(update_fm(task["fm"], data, model_label),
                        block, task["head"], task["body"])
     store.replace_note(task["path"], new_text, task["revision"])
+    record = {"revision": store.digest(new_text.encode("utf8")), "data": data}
+    store.atomic(store.card_path(task["path"]), json.dumps(record, ensure_ascii=False, indent=2))
     return data
+
+
+def read_section(model, meta, text):
+    user = build_user(meta, text)
+    for attempt in range(2):
+        raw = call_ollama(model, SYSTEM_PROMPT, user, temperature=0.0 if attempt else 0.2)
+        try:
+            data = parse_json(raw)
+            if (isinstance(data.get("summary"), str) and data["summary"].strip()
+                    and isinstance(data.get("key_points"), list)
+                    and any(isinstance(p, str) and p.strip() for p in data["key_points"])):
+                return data
+        except (ValueError, AttributeError):
+            pass
+    raise ValueError("分节提炼未完成，请重试")
 
 
 def distill_one(path, model):
     task = prepare(path)
-    system, user = SYSTEM_PROMPT, build_user(task["meta"], task["clean"])
-    raw = call_ollama(model, system, user)
-    try:
-        data = parse_json(raw)
-    except Exception:
-        raw = call_ollama(model, system, user, temperature=0.0)
-        data = parse_json(raw)
+    meta, sections = task["meta"], task["sections"]
+    parts = [read_section(model, meta, part) for part in sections]
+    # Summarise a bounded set of extracts at a time, including the middle.
+    while len(parts) > 1:
+        merged = []
+        for start in range(0, len(parts), 5):
+            group = parts[start:start + 5]
+            if len(group) == 1:
+                merged.append(group[0])
+                continue
+            notes = []
+            for part in group:
+                notes.append(json.dumps({"摘要": one_line(part["summary"], 240),
+                    "要点": [one_line(x, 150) for x in part["key_points"][:4]],
+                    "边界": one_line(part.get("limit"), 180),
+                    "原话": [q for q in (part.get("quotes") or [])[:2]
+                             if isinstance(q, str) and len(q) <= 200 and q in task["body"]]},
+                    ensure_ascii=False))
+            merged.append(read_section(model, meta, "综合以下分节笔记。只有原话字段可供引用。\n" + "\n".join(notes)))
+        parts = merged
+    data = parts[0]
+    data["covered_sections"] = list(range(1, len(sections) + 1))
     return commit(task, data, model or "claude")
 
 
@@ -409,19 +373,22 @@ def plan_tasks(note_dir, paths, force=False):
     tasks, skipped = [], []
     for path in paths:
         if not force and is_distilled(path):
-            skipped.append(path)
+            skipped.append((path, "已提炼"))
             continue
         try:
             task = prepare(path)
         except Exception as exc:  # noqa: BLE001
-            skipped.append(path)
+            skipped.append((path, str(exc)))
             continue
         tasks.append({
             "path": str(Path(task["path"]).resolve()), "revision": task["revision"],
             "title": task["meta"].get("title", ""),
             "author": task["meta"].get("author", ""),
             "url": fm_scalar(task["fm"], "source"),
-            "body": task["clean"],
+            "published": task["meta"]["published"],
+            "section_count": len(task["sections"]),
+            **({"body": task["clean"]} if len(task["sections"]) == 1 else
+               {"sections": [{"id": i, "text": v} for i, v in enumerate(task["sections"], 1)]}),
         })
     return tasks, skipped
 
@@ -792,8 +759,9 @@ def main():
             out = os.path.join(note_dir, "_distill-plan.json")
             out = write_plan(note_dir, tasks, out)
             print(f"[任务] {len(tasks)} 篇 → {out}")
-            print(f"       跳过 {len(skipped)} 篇（已提炼 / 正文过短 / 无 frontmatter）")
-            print("       由 Claude 读取每个 task 的 prompt_system + body，"
+            for path, reason in skipped:
+                print(f"       跳过 {Path(path).name} · {reason}")
+            print("       由 Claude 读取每个 task 的 prompt_system 和 body 或全部 sections，"
                   "把结果写进 results 数组后 --apply。")
             return 0
         print(tc.CLAUDE_HINT, file=sys.stderr)
