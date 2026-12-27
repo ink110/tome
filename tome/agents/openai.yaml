@@ -1,0 +1,7 @@
+interface:
+  display_name: "Tome"
+  short_description: "从一位博主或一个问题出发，把零散资料编成有目录、能查原文的电子书"
+  icon_small: "./assets/tome-mark.png"
+  icon_large: "./assets/tome-mark.svg"
+  brand_color: "#244BFF"
+  default_prompt: "用 $tome 把我关注的主题编成一本可以导入微信读书的电子书，按由浅入深的顺序安排章节，保留原话和出处。"
