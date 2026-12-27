@@ -1,7 +1,4 @@
-<a href="https://ink110.github.io/ink110/try/tome/"><picture>
-  <source media="(max-width: 640px)" srcset=".github/topic-mobile.png">
-  <img src=".github/topic.png" width="100%" alt="Tome · 把零散的资料编成一本书。给一位博主的主页，或问一个问题。试读《当 AI 比我快》。">
-</picture></a>
+<a href="https://ink110.github.io/ink110/try/tome/"><picture><source media="(max-width: 640px)" srcset=".github/topic-mobile.png"><img src=".github/topic.png" width="100%" alt="Tome · 把零散的资料编成一本书。给一位博主的主页，或问一个问题。试读《当 AI 比我快》。"></picture></a>
 
 <p align="center">
   <strong><a href="https://ink110.github.io/ink110/try/tome/">在线读《当 AI 比我快》</a></strong>　·　
