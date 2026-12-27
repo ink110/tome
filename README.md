@@ -1,60 +1,52 @@
-<picture>
+<a href="https://ink110.github.io/ink110/try/tome/"><picture>
   <source media="(max-width: 640px)" srcset=".github/topic-mobile.png">
-  <img src=".github/topic.png" width="100%" alt="Tome · 从一位博主，或一个问题开始。把零散的分享，编成一本有脉络的书。">
-</picture>
+  <img src=".github/topic.png" width="100%" alt="Tome · 把零散的资料编成一本书。给一位博主的主页，或问一个问题。试读《当 AI 比我快》。">
+</picture></a>
 
 <p align="center">
-  <strong><a href="examples/mini-demo/study/read.md#ch2">试读一章</a></strong>&nbsp;·&nbsp;
-  <a href="https://raw.githubusercontent.com/ink110/tome/main/examples/mini-demo/study/sample.epub">下载学习版 EPUB</a>&nbsp;·&nbsp;
-  <a href="examples/continuous/">看连读版</a>&nbsp;·&nbsp;
-  <a href="#快速开始">快速开始</a>
+  <strong><a href="https://ink110.github.io/ink110/try/tome/">在线读《当 AI 比我快》</a></strong>　·　
+  <a href="https://ink110.github.io/ink110/try/tome/#process">看成书过程</a>　·　
+  <a href="https://ink110.github.io/ink110/try/tome/book.epub">下载 EPUB</a>　·　
+  <a href="#快速开始">用我的问题做书</a>
 </p>
 
 # Tome
 
-你关注一位博主好几年，记得他讲过不少好案例。真要用的时候，却想不起他当时为什么那样做，又在什么情况下改了主意。
+**收藏了一堆文章和视频，真想学点什么，却不知道从哪篇读起？** 给 Tome 一个问题，或一位你想读懂的博主。它会把相关材料排成一条阅读路线，让你先看懂问题，再对照不同做法，最后拿自己的事试一遍。
 
-**Tome 把散落在文章、视频和笔记里的经验，编成一本可以导入微信读书的电子书。** 目录是一张知识地图，告诉你先读什么、接着想什么。通勤读完一章，想追究一个细节，随时能翻回作者的原话和配图。
+Tome 是一组给 AI 助手用的技能。成品是一本可以导入微信读书的 EPUB 和一份离线网页，关键原话、配图和出处跟着章节走。上面的样书可以直接读，无需安装。
 
-## 两种开始方式
+## 一个真实的困惑，怎样变成五章书？
 
-### 想读懂一个人，给 Tome 一条线索
+> AI 一次给我十个方案，我根本看不过来。到了不熟悉的领域，又怎么知道它做对了？
 
-> 我关注这位设计博主很久了。这是他的 B 站合集和公众号专辑。帮我理清他怎么做产品改版，尤其想读他后来推翻自己判断的那几次。
+这是我做《当 AI 比我快》的起点。我把一次收藏复盘交给 Tome，再补找公开研究。整理时发现了一个特别容易忽略的错误。
 
-Tome 从你给的资料出发，沿着作者反复讨论的问题补找相关分享。早期的主张、后来的实践和一次失败的复盘，可以放进同一章。你能顺着时间看他怎么想，也能按主题读懂他的方法。
+<a href="https://ink110.github.io/ink110/try/tome/#ch2"><img width="100%" src="examples/ai-collaboration/screen.png" alt="按标题筛 67 篇收藏，37 篇全都符合之前的分类，可落选的 30 篇里还有 21 篇属于同一主题。"></a>
 
-### 想弄懂一件事，直接说出你的困惑
+把选中的 37 篇再审一遍，也看不见漏掉的 21 篇。**下次，我会让助手同时交出落选清单。** 这次复核用的是标题关键词和已有分类，数字只能解释这批收藏。[翻看复核记录](examples/ai-collaboration/notes/selection.md)
 
-> AI 一次能给我十个方案，我根本看不过来。遇到自己不懂的领域，我又怎么知道它做对了？帮我找不同人的经验和研究，编一本从入门读到实战的书。
+这个发现成了第二章。剩下的材料，按做完一件事时需要下的五个判断重新编排。
 
-有联网工具时，Tome 会围绕问题查找公开材料，先看实践者怎么做，再追到原始研究和反例。高赞、高收藏的分享和 GitHub 高星项目提供线索。同一项研究被转述十次，只算一份证据。两位作者结论相反，书里会交代他们各自面对的条件。
+1. [十版先看哪版？](https://ink110.github.io/ink110/try/tome/#ch1) 合并只差措辞的八版，留下会让你作出不同决定的两版。
+2. [入选的都对，还要查什么？](https://ink110.github.io/ink110/try/tome/#ch2) 回到那 30 篇落选材料，看筛选规则漏掉了什么。
+3. [有人做得更多，有人反而更慢，该信谁？](https://ink110.github.io/ink110/try/tome/#ch3) 把客服和开发者的任务、计时单位摆在一起。同一实验的论文和博客合并计一次，两个出处都保留。
+4. [我不懂代码，怎么验收电子书？](https://ink110.github.io/ink110/try/tome/#ch4) 故意让目录跳错一章，看哪种检查能发现它。
+5. [下次怎么交代任务？](https://ink110.github.io/ink110/try/tome/#ch5) 把判断、证据、反例和没测过的部分写进一页交接单。
 
-## 三次分享，为什么编成四章？
+[直接复制交接单](https://ink110.github.io/ink110/try/tome/#handoff)　·　[翻原文摘录和同源记录](examples/ai-collaboration/)　·　[在 GitHub 读完整五章](examples/ai-collaboration/read.md)
 
-在虚构样书《改版之前》里，林舟讲过两次合并。一次把三份数据合成一张报表，省掉了每天来回复制的麻烦。另一次把五个页面合成一个工作台，上线两周，活跃度掉了三成。
+## 换成你自己的问题
 
-按发布时间读，这两个故事隔了一讲。按问题读，它们就在第二章的同一页。**同样是合并，为什么结果相反？**
+**已经有收藏**，把文件或链接交给助手，告诉它要做哪个决定。
 
-| 阅读顺序 | 这一章帮你做的判断 |
-| --- | --- |
-| [01　看清任务](examples/mini-demo/study/read.md#ch1) | 用户想要一个按钮，哪一步才最费时间？ |
-| [02　比较方案](examples/mini-demo/study/read.md#ch2) | 什么时候应该合并，什么时候只需要一个入口？ |
-| [03　分配操作](examples/mini-demo/study/read.md#ch3) | 系统替人做了选择，用户还能改吗？ |
-| [04　复盘验证](examples/mini-demo/study/read.md#ch4) | 上线之后，什么证据足以让你改主意？ |
+> 用 Tome 帮我研究「用户觉得功能太多，该合并页面，还是让入口更好找？」先读我给的访谈，再找两种做法各自失败的案例。保留原话和配图，按我做决定的顺序编成书，附上出处。
 
-[按这个目录读](examples/mini-demo/study/read.md)　·　[听林舟从头讲](examples/continuous/read.md)　·　[回到第三讲 01:30](examples/mini-demo/study/read.md#src-s03-l77)
+**想系统读懂一个人**，从一位博主的作品出发。
 
-## 看完摘要，还能读到原话
+> 用 Tome 整理这位设计师的 B 站合集和公众号专辑。按他解决过的问题分章，把早期主张和后来改主意的那次复盘放在一起。我还想按发布时间连读原稿。
 
-<picture>
-  <source media="(max-width: 640px)" srcset=".github/same-line-mobile.png">
-  <img src=".github/same-line.png" width="100%" alt="离线网页连读版。切到完整原文，同一句话前出现 00:12 的时间戳。">
-</picture>
-
-**按问题读**，先看每章的判断和例外，再选一章细读。案例转述、原话和编辑归纳分开呈现，点引文旁的链接就能查出处。想试试自己能否用上，书里还有换个场景的练习。
-
-**按原稿读**，文章和讲稿一篇接一篇。上图是连读版的离线网页，能在正文和原稿的对应段落间切换。EPUB 从目录进入整篇原稿。原文、摘录、转写的范围依实际材料标明。
+同一批材料可以按问题读，也可以按原稿顺序读。想看区别，试试虚构的产品设计课《改版之前》。[从一个导出按钮的需求读起](examples/mini-demo/study/read.md#ch1)　·　[按三讲原稿连读](examples/continuous/)
 
 ## 可以从哪些资料开始？
 
@@ -63,19 +55,11 @@ Tome 从你给的资料出发，沿着作者反复讨论的问题补找相关分
 
 跨站搜索、截图和转写取决于助手工具、平台权限和可访问范围。没有公开的互动数会留空。只用已有原稿在本地编书，Python 3.9+ 即可，无需模型 API 或 Pandoc。[查看使用条件](docs/usage.md)
 
-## 让封面和内容说同一件事
-
-![同一本虚构样书《取书之前》的三款书封，分别用聚焦、轨道和折页表现判断、关系与步骤](.github/jackets.jpg)
-
-讲一个关键判断，用聚焦。讲几个人的关系，用轨道。讲一个过程，用折页。可以指定自己的封面，也可以让 Tome 在本机排好书名、作者和卷次。
-
-[挑一款封面](tome-book/references/jackets.md)　·　[试读公众号导读《取书之前》](examples/wechat-demo/)
-
 ## 快速开始
 
 ### 先试一本书
 
-[下载离线试读包](https://github.com/ink110/tome/raw/refs/heads/main/examples/continuous/reader.zip)，解压后在浏览器打开 `改版之前.html`。读到第一个案例时，试试右上角的「完整原文」。样书人物与案例均为虚构。
+[在线读五章](https://ink110.github.io/ink110/try/tome/)或[下载《当 AI 比我快》](https://ink110.github.io/ink110/try/tome/book.epub)后自行导入微信读书。暂时不想安装技能，可以直接[下载离线网页](https://github.com/ink110/tome/raw/refs/heads/main/examples/ai-collaboration/offline.html)，用浏览器打开。
 
 ### 交给助手来做
 
@@ -88,7 +72,7 @@ cd ~/tome && ./install.sh
 
 ### 用 Python 在本机出书
 
-在仓库根目录，使用 Python 3.9 或更新版本。下面的例子自带原稿、导读和封面。
+在仓库根目录，使用 Python 3.9 或更新版本。[跟着《当 AI 比我快》从材料重新编书](examples/ai-collaboration/#在本机复做)。下面另用虚构课程《改版之前》对比两种排法。
 
 按四个问题编成学习版，附三讲原文和一份可单独打开的阅读地图。
 
@@ -117,7 +101,7 @@ python3 -B tome-book/scripts/build_book.py \
 
 有图片的书请保留原稿与本地附件的相对路径。大书的 HTML 旁会生成同名 `.media` 文件夹，移动时一起带走。需要原封不动的源文件，可加 `--originals-out 原稿.zip`。
 
-[更多成书选项](tome-book/references/continuous.md)　·　[检查 EPUB](tome-book/SKILL.md#验收)　·　[配置、采集和常见问题](docs/usage.md)　·　[更新记录](CHANGELOG.md)
+[挑一款封面](tome-book/references/jackets.md)　·　[更多成书选项](tome-book/references/continuous.md)　·　[检查 EPUB](tome-book/SKILL.md#验收)　·　[配置、采集和常见问题](docs/usage.md)　·　[更新记录](CHANGELOG.md)
 
 ---
 

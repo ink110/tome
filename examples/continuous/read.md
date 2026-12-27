@@ -78,4 +78,4 @@
 
 [用户说的需求不是真需求](../mini-demo/00-收集/001：用户说的需求不是真需求.md)　·　[把复杂留给系统](../mini-demo/00-收集/002：把复杂留给系统.md)　·　[一次失败的改版复盘](../mini-demo/00-收集/003：一次失败的改版复盘.md)
 
-[返回 Tome](../../README.md)
+[对照第一讲和第三讲](../mini-demo/study/read.md#ch2)　·　[阅读 AI 人机协作样书](https://ink110.github.io/ink110/try/tome/)　·　[返回 Tome](../../README.md)

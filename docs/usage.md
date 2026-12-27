@@ -1,6 +1,6 @@
 # Tome 使用手册
 
-[回到首页](../README.md)　·　[连读与完整原文](../tome-book/references/continuous.md)　·　[试读](../examples/continuous/read.md)
+[回到首页](../README.md)　·　[连读与完整原文](../tome-book/references/continuous.md)　·　[在线试读《当 AI 比我快》](https://ink110.github.io/ink110/try/tome/)
 
 已有原稿可以直接成书。以下配置按用途选择。所有命令从仓库根目录执行。
 
@@ -14,7 +14,7 @@
 
 搜索与截图使用当前助手具备的工具。无联网能力时只用提供的材料，标注还缺哪些证据。平台互动数据只能帮助发现候选。微信读书需要自行导入 EPUB，书和笔记默认留在本地。
 
-[按问题成书的具体步骤](../tome/references/topic.md)　·　[看四章样书](../examples/mini-demo/study/read.md)
+[按问题成书的具体步骤](../tome/references/topic.md)　·　[看五章样书的取材、去重与编排](../examples/ai-collaboration/)
 
 ## 从一位作者开始
 

@@ -25,3 +25,4 @@ _distill-plan.json
 _distill-results.json
 
 !/examples/continuous/sample.epub
+!/examples/ai-collaboration/book.epub
