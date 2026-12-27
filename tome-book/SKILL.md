@@ -2,7 +2,7 @@
 name: tome-book
 description: Tome 成书。把指定的 Markdown、公众号原文或讲稿编成能连续阅读、随时回看完整原文的 EPUB 和离线网页，也能做学习版或合并稿。适用于「做成书」「导出 EPUB」「按问题重编」「加复习卡和迁移练习」「保留原文配图」「阅读优化」「为电子书设计封面」等请求。单篇采集由 tome-clip 处理。
 metadata:
-  version: "1.4.0"
+  version: "1.7.0"
 ---
 
 # tome-book · 成书
@@ -54,6 +54,8 @@ python3 -B ~/.claude/skills/tome-book/scripts/study_book.py --config study.json 
 python3 -B ~/.claude/skills/tome-book/scripts/study_book.py --config study.json \
   --out "学习版.epub" --html-out "试读.html" --md-out "学习版.md"
 ```
+
+按问题研究时，可加 `--map-out "阅读地图.md"` 按章列出判断、例外与来源。用户尚未指定原稿、需要跨站检索时先回到 `tome/references/topic.md`。
 
 试走三条路径，核对关键来源与跳回位置。提供原文保留范围、核验状态和读者能直接打开的结果。要另存完整编辑笔记和全部时间戳时，同时使用经典归档或原文保留流程。
 

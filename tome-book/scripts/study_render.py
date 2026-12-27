@@ -61,6 +61,24 @@ def md_text(text):
                   esc(text, quote=False)).replace("\n", "  \n")
 
 
+def reading_map(plan, root, parent):
+    """Link each question to its local evidence, once per source per chapter."""
+    refs = {r["id"]: r for r in plan["sources"]}
+    out = ["# " + md_text(plan["title"]) + " · 阅读地图", md_text(plan["opening"])]
+    for i, chapter in enumerate(plan["chapters"], 1):
+        out.extend([f"## {i:02d}　" + md_text(chapter["question"]),
+                    md_text(chapter["rule"]), "**适用边界**　" + md_text(chapter["limit"])])
+        links = []
+        for key in dict.fromkeys(case["source"] for case in chapter["cases"]):
+            ref = refs[key]
+            path = Path(os.path.relpath(root / ref["path"], parent)).as_posix()
+            links.append(f'- [{md_text(ref["title"])}]({quote(path)}) · {ref.get("kind", "原稿")}')
+        out.append("\n".join(links))
+        if "bridge" in chapter:
+            out.append(md_text(chapter["bridge"]))
+    return "\n\n".join(out) + "\n"
+
+
 def markdown(pages, assets, parent):
     # GitHub normalizes explicit HTML IDs to lowercase, but not link destinations.
     index_links(pages)

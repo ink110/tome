@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 from urllib.parse import unquote, urlsplit
 
-from study_render import Page, epub, html_book, index_links, markdown
+from study_render import Page, epub, html_book, index_links, markdown, reading_map
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 ORIGINAL = re.compile(r"^#{1,6}\s*(?:正文（原文）|(?:附[：:]\s*)?(?:完整|原文|原始)?口播稿(?:[（(].*[）)])?)\s*$")
@@ -112,6 +112,7 @@ class Source:
     path: Path
     rows: list
     url: str = ""
+    kind: str = "原稿"
     returns: dict = field(default_factory=lambda: defaultdict(list))
 
     def cite(self, quote, line, chapter, label):
@@ -134,7 +135,9 @@ class Source:
 
     def appendix(self, root, assets):
         page = Page(f"src-{self.id}", self.title, "原始资料")
-        page.add("note", "以下为来源文本，保留原顺序。点引用处的返回链接可回到案例。")
+        scope = {"原稿": "以下为来源文本，保留原顺序。", "摘录": "仅收录选段，完整语境请查原出处。",
+                 "整理稿": "以下是整理稿，转述和编辑判断不作原话引用。", "实测记录": "以下为本次核查记录，结论限于所列样本。"}
+        page.add("note", scope[self.kind] + "点引用处的返回链接可回到案例。")
         if self.url:
             page.add("external", "打开原始来源", self.url)
         for n, text in self.rows:
@@ -169,7 +172,7 @@ def sources(plan, root):
     result = {}
     seen = set()
     for spec in entries(plan, "sources"):
-        record(spec, "来源", "id title path", "start stop url whole")
+        record(spec, "来源", "id title path", "start stop url whole kind")
         sid = spec["id"]
         if not re.fullmatch(r"[A-Za-z0-9_-]+", sid) or sid.lower() in seen:
             raise ValueError(f"来源编号需唯一（忽略大小写），只用英文字母、数字、短横线或下划线 {sid}")
@@ -183,7 +186,10 @@ def sources(plan, root):
             if (parts.scheme not in ("https", "http") or not parts.hostname or
                     parts.username is not None or re.search(r'[\s<>"\\]', url)):
                 raise ValueError(f"{sid} 来源网址无效")
-        result[sid] = Source(sid, spec["title"], path, original_rows(path, spec), url)
+        kind = spec.get("kind", "原稿")
+        if kind not in ("原稿", "摘录", "整理稿", "实测记录"):
+            raise ValueError(f"{sid} 请标明原稿、摘录、整理稿或实测记录")
+        result[sid] = Source(sid, spec["title"], path, original_rows(path, spec), url, kind)
     return result
 
 
@@ -214,7 +220,7 @@ def compose(plan, root, *, include_appendix=True):
         index.add("link", source.title, "src-" + source.id)
     deep, tasks, answers = [], [], []
     for i, item in enumerate(chapters, 1):
-        record(item, f"第 {i} 章", "label question rule limit action recall", "cases practice")
+        record(item, f"第 {i} 章", "label question rule limit action recall", "cases practice intro bridge")
         label = f"{i:02d}　{item['label']}"
         chapter, task, answer = f"ch{i}", f"try{i}", f"answer{i}"
         home.add("link", f"{i:02d}　{item['question']}", chapter)
@@ -226,6 +232,8 @@ def compose(plan, root, *, include_appendix=True):
         review.add("text", item["recall"])
         review.add("link", "换个场景做判断", task)
         page = Page(chapter, item["question"], "深度阅读　/　" + label)
+        if "intro" in item:
+            page.add("lead", string(item["intro"], label + ".intro"))
         for j, case in enumerate(entries(item, "cases"), 1):
             record(case, label, "source text", "quote line image caption")
             src = refs.get(case["source"])
@@ -237,11 +245,14 @@ def compose(plan, root, *, include_appendix=True):
                 raise ValueError(f"{label} 的 line 不可为空")
             target, loc = src.cite(quote, case.get("line"), anchor, label)
             page.add("note", f"案例转述　/　{src.title}", anchor=anchor)
-            page.add("text", case["text"])
+            for paragraph in re.split(r"\n\s*\n", case["text"].strip()):
+                page.add("text", paragraph)
             if "image" in case or "caption" in case:
                 page.add("image", string(case.get("caption"), "图注"),
                          media(local(root, case.get("image")), assets))
             if quote:
+                if src.kind == "整理稿":
+                    raise ValueError(f"{label} 整理稿不能当原话引用，请用 line 定位或改用原稿")
                 page.add("quote", quote)
             page.add("back", f"核对原文　·　{loc}" if quote or "line" in case else "查阅来源", target)
         page.add("sub", "编辑归纳")
@@ -249,6 +260,8 @@ def compose(plan, root, *, include_appendix=True):
         page.add("limit", item["limit"])
         page.add("sub", "下一次可以这样做")
         page.add("text", item["action"])
+        if "bridge" in item:
+            page.add("text", string(item["bridge"], label + ".bridge"))
         page.add("recall", item["recall"])
         page.add("link", "试一题　·　" + item["label"], task)
         if i < len(chapters):
@@ -318,14 +331,14 @@ def build(args):
         return dest
 
     if args.init:
-        if args.out or args.html_out or args.md_out or args.check or args.cover or args.cover_style:
+        if args.out or args.html_out or args.md_out or args.map_out or args.check or args.cover or args.cover_style:
             raise ValueError("--init 仅创建方案草稿")
         data = draft(path, args.notes)
         outputs[target(path, ".json")] = (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode()
     else:
         if args.notes or ((args.cover or args.cover_style) and not (args.out or args.html_out)):
             raise ValueError("原稿路径仅用于 --init，封面用于 EPUB 或 HTML")
-        if args.check and (args.out or args.html_out or args.md_out):
+        if args.check and (args.out or args.html_out or args.md_out or args.map_out):
             raise ValueError("--check 仅校稿，不写输出")
         root = path.resolve().parent
         plan = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -361,8 +374,13 @@ def build(args):
         if args.md_out:
             dest = target(args.md_out, ".md")
             outputs[dest] = markdown(pages, assets, dest.parent).encode()
+        if args.map_out:
+            dest = target(args.map_out, ".md")
+            if dest.resolve() in {p.resolve() for p in outputs}:
+                raise ValueError("学习版与阅读地图需要不同的输出路径")
+            outputs[dest] = reading_map(plan, root, dest.parent).encode()
         if not outputs and not args.check:
-            raise ValueError("请选择 --check、--out、--html-out 或 --md-out")
+            raise ValueError("请选择 --check、--out、--html-out、--md-out 或 --map-out")
         cases = [c for ch in plan["chapters"] for c in ch["cases"]]
         print(f'学习版 · {len(plan["chapters"])} 章，{len(plan["sources"])} 份来源，'
               f'{sum("quote" in c for c in cases)} 处原文匹配，{len(assets)} 张配图')
@@ -394,6 +412,7 @@ def main():
     jacket.add_argument("--cover-style", choices=("focus", "orbit", "fold", "classic"),
                         help="根据本书书名生成封面，优先于方案中的 cover")
     parser.add_argument("--html-out", help="离线交互试读 HTML")
+    parser.add_argument("--map-out", help="按章列出问题、判断、适用边界和本地来源的 Markdown 阅读地图")
     parser.add_argument("--md-out", help="学习版 Markdown")
     try:
         build(parser.parse_args())
