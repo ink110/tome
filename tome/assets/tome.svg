@@ -1,22 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 386 128" width="386" height="128" role="img" aria-label="Tome">
 <g transform="rotate(-6 64 64)">
-<path fill="#FF5728" d="M80 86H99L98 118Q98 121 95 119L88.5 114L81 119Q78 121 78 117Z"/>
-<path fill="#244BFF" d="M6 33Q5 23 14 23Q40 20 57 35Q64 41 71 35Q90 20 114 23Q123 23 122 33L117 95Q116 103 108 101Q86 96 69 109Q64 113 59 109Q42 96 20 101Q12 103 11 95Z"/>
-<path fill="#244BFF" d="M21 17Q23 10 28 10Q48 10 58 28Q39 16 21 17ZM66 30Q75 6 99 5Q108 5 106 16Q85 16 66 30Z"/>
+<path fill="#ED5226" d="M80 86H99L98 118Q98 121 95 119L88.5 114L81 119Q78 121 78 117Z"/>
+<path fill="#383D37" d="M6 33Q5 23 14 23Q40 20 57 35Q64 41 71 35Q90 20 114 23Q123 23 122 33L117 95Q116 103 108 101Q86 96 69 109Q64 113 59 109Q42 96 20 101Q12 103 11 95Z"/>
+<path fill="#383D37" d="M21 17Q23 10 28 10Q48 10 58 28Q39 16 21 17ZM66 30Q75 6 99 5Q108 5 106 16Q85 16 66 30Z"/>
 <g transform="translate(45 65) rotate(12)">
-<ellipse fill="#FFFEF8" rx="15.5" ry="22"/>
-<ellipse fill="#10172D" cx="4" cy="3" rx="8.7" ry="12.6"/>
+<ellipse fill="#F8F6EF" rx="15.5" ry="22"/>
+<ellipse fill="#192220" cx="4" cy="3" rx="8.7" ry="12.6"/>
 </g><g transform="translate(81 66) rotate(12)">
-<ellipse fill="#FFFEF8" rx="15.5" ry="22"/>
-<ellipse fill="#10172D" cx="4" cy="3" rx="8.7" ry="12.6"/>
+<ellipse fill="#F8F6EF" rx="15.5" ry="22"/>
+<ellipse fill="#192220" cx="4" cy="3" rx="8.7" ry="12.6"/>
 </g>
 </g><g transform="translate(142 31) scale(1.08)">
-<g fill="none" stroke="#10172D" stroke-width="10.65" stroke-linecap="round" stroke-linejoin="round">
+<g fill="none" stroke="#192220" stroke-width="10.65" stroke-linecap="round" stroke-linejoin="round">
   <path d="M17 7V43Q17 55 30 53M6 20H29"/>
   <path transform="translate(2.5 0)" d="M72 36C72 12 37 12 37 36S72 60 72 36Z"/>
   <path transform="translate(3.5 0)" d="M86 19V54M86 35C86 14 116 12 116 32V54M116 35C116 14 146 12 146 32V54"/>
   <path transform="translate(8 0)" d="M192 48C184 59 157 56 157 36C157 12 192 11 192 35H159"/>
 </g>
-<circle fill="#FF5728" cx="217" cy="53" r="6.1"/>
+<circle fill="#ED5226" cx="217" cy="53" r="6.1"/>
 </g>
 </svg>
